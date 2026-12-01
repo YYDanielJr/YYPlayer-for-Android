@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 8
-        versionName = "0.1.7"
+        versionName = "0.2.0"
 
         testInstrumentationRunner = if (providers.gradleProperty("releasePackagingQa").orNull == "true") {
             "yy.daniel.yyplayerforandroid.ReleasePackagingInstrumentation"
