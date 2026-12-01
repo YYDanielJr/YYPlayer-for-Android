@@ -30,7 +30,7 @@ internal val LocalVideoSettingsInDrawer = staticCompositionLocalOf { false }
 private val LocalVideoSettingsBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
-internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, onDismiss: () -> Unit,
+internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, backdrop: HyperBackdrop, onDrawerMounted: (Boolean) -> Unit, onDismiss: () -> Unit,
     onNavigateBack: (() -> Unit)? = null,
     content: @Composable (T?) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -52,8 +52,14 @@ internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, onDismiss:
             AnimatedVisibility(opened, modifier = Modifier.align(Alignment.CenterEnd),
                 enter = slideInHorizontally(tween(duration)) { it },
                 exit = slideOutHorizontally(tween(duration)) { it }) {
+                DisposableEffect(Unit) {
+                    onDrawerMounted(true)
+                    onDispose { onDrawerMounted(false) }
+                }
+                val shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+                val edge = if (glassAvailable) with(Api33Glass) { Modifier.videoDrawerEdge(shape) } else Modifier
                 // Keep the last page for the exit animation, but consume input immediately on close.
-                Column(Modifier.width(width).fillMaxHeight().testTag("video-settings-drawer")
+                Box(Modifier.width(width).fillMaxHeight().testTag("video-settings-drawer")
                     .then(if (!opened) Modifier.clearAndSetSemantics { } else Modifier)
                     .pointerInput(opened) {
                         awaitPointerEventScope {
@@ -65,12 +71,17 @@ internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, onDismiss:
                             }
                         }
                     }
-                    .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-                    .background(MiuixTheme.colorScheme.surface.copy(alpha = .90f))
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) {
-                    CompositionLocalProvider(LocalVideoSettingsInDrawer provides true,
-                        LocalVideoSettingsBack provides onNavigateBack) {
-                        content(retainedPanel)
+                    .clip(shape).then(edge)) {
+                    val surface = if (backdrop is VideoBlurBackdrop)
+                        backdrop.panel.background(if (glassAvailable) Color(0xA638353D) else Color.Black.copy(alpha = .52f))
+                    else Modifier.background(MiuixTheme.colorScheme.surface.copy(alpha = .82f))
+                    Spacer(Modifier.matchParentSize().then(surface))
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) {
+                        CompositionLocalProvider(LocalVideoSettingsInDrawer provides true,
+                            LocalVideoSettingsBack provides onNavigateBack) {
+                            content(retainedPanel)
+                        }
                     }
                 }
             }

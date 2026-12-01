@@ -19,20 +19,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.anim.DecelerateEasing
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import yy.daniel.yyplayerforandroid.playback.*
-import yy.daniel.yyplayerforandroid.ui.theme.YYPlayerTheme
 
 @Composable
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
@@ -45,9 +41,7 @@ internal fun PlayerScreen(backend: AndroidMedia3PlaybackBackend, snapshot: Playb
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("选择一个视频开始播放") }
         }
     } else if (snapshot.isVideo) {
-        YYPlayerTheme(ColorSchemeMode.Dark, MiuixTheme.colorScheme.primary) {
-            VideoPlayerPage(backend, snapshot, reduceMotion, onOpenOrientation, onBack, surfaceActive, audioOutput, inputActive)
-        }
+        VideoPlayerPage(backend, snapshot, reduceMotion, onOpenOrientation, onBack, surfaceActive, audioOutput, inputActive)
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("正在返回音乐详情…", color = Muted) }
     }
@@ -92,11 +86,12 @@ internal fun SelectionDialog(title: String, show: Boolean, items: List<DropdownI
     // Same layout/rows as upstream WindowDropdownDialog, with the surface override
     // its public API lacks. Keep native selection feedback and native window motion.
     val haptics = LocalHapticFeedback.current
+    val rowColors = DropdownDefaults.dropdownColors(containerColor = Color.Transparent, selectedContainerColor = Color.Transparent)
     if (LocalVideoSettingsInDrawer.current) {
         if (show) VideoDrawerPage(title, onDismiss, "取消", scrollContent = false) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items.size) { index ->
-                    DropdownImpl(item = items[index], optionSize = items.size,
+                    DropdownImpl(item = items[index], optionSize = items.size, dropdownColors = rowColors,
                         isSelected = selectedIndex == index, index = index, dialogMode = true,
                         onSelectedIndexChange = {
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -108,13 +103,12 @@ internal fun SelectionDialog(title: String, show: Boolean, items: List<DropdownI
         }
         return
     }
-    WindowDialog(show = show, title = title, backgroundColor = MiuixTheme.colorScheme.surface,
-        insideMargin = DpSize(0.dp, 24.dp), onDismissRequest = onDismiss) {
+    HyperDialogSurface(title, show, onDismiss) {
         val dismiss = LocalDismissState.current
         Layout(content = {
             LazyColumn {
                 items(items.size) { index ->
-                    DropdownImpl(item = items[index], optionSize = items.size,
+                    DropdownImpl(item = items[index], optionSize = items.size, dropdownColors = rowColors,
                         isSelected = selectedIndex == index, index = index, dialogMode = true,
                         onSelectedIndexChange = {
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)

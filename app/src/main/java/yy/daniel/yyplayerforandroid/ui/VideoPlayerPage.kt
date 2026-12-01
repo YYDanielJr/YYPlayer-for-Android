@@ -146,9 +146,11 @@ internal fun VideoPlayerPage(backend: AndroidMedia3PlaybackBackend, snapshot: Pl
     LaunchedEffect(extended, subtitleSize, controls) {
         if (extended) backend.setVideoSubtitleAppearance(subtitleSize, if (controls) .18f else .08f)
     }
+    val videoBackdrop = rememberVideoBackdrop()
+    var drawerMounted by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("video-player")
         .then(if (panel != null) Modifier.clearAndSetSemantics { } else Modifier)) {
-        VideoSurface(Modifier.fillMaxSize().testTag("video-surface"), backend.exoPlayer(), backend, snapshot, reset,
+        VideoSurface(Modifier.fillMaxSize().then(if (drawerMounted) videoBackdrop.capture else Modifier).testTag("video-surface"), backend.exoPlayer(), backend, snapshot, reset,
             onTap = { visible = !visible; interaction++ }, onBoostChanged = { boost = it },
             gestureSettings = gestures,
             onDoubleTap = { backend.togglePlayPause(); interaction++ }, readBrightness = ::brightness,
@@ -226,7 +228,7 @@ internal fun VideoPlayerPage(backend: AndroidMedia3PlaybackBackend, snapshot: Pl
             Modifier.align(Alignment.Center).padding(32.dp).background(Color.Black.copy(alpha = .8f), CardShape).padding(18.dp),
             color = Color.White, fontSize = 15.sp)
     }
-    VideoSettingsHost(panel, reduced, onDismiss = { panel = null }, onNavigateBack = navigateBack) { shownPanel ->
+    VideoSettingsHost(panel, reduced, videoBackdrop, onDrawerMounted = { drawerMounted = it }, onDismiss = { panel = null }, onNavigateBack = navigateBack) { shownPanel ->
         SpeedDialog(snapshot.speed, backend::setSpeed, shownPanel == VideoPanel.SPEED) { panel = null }
         VideoSpeedSettings(snapshot.speed, backend::setSpeed,
             shownPanel == VideoPanel.CUSTOM_SPEED) { panel = null }

@@ -8,9 +8,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.*
+import yy.daniel.yyplayerforandroid.ui.Api33Glass
+import yy.daniel.yyplayerforandroid.ui.glassAvailable
 
 @Composable
-fun YYPlayerTheme(mode: ColorSchemeMode = ColorSchemeMode.System, accent: Color = Color(0xFF3482FF), content: @Composable () -> Unit) {
+fun YYPlayerTheme(mode: ColorSchemeMode = ColorSchemeMode.System, accent: Color = Color(0xFF3482FF),
+    captureGlassPage: Boolean = true, content: @Composable () -> Unit) {
     val dark = mode == ColorSchemeMode.Dark || (mode == ColorSchemeMode.System && isSystemInDarkTheme())
     val controller = remember(dark, accent) {
         ThemeController(colorSchemeMode = if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light,
@@ -23,5 +26,7 @@ fun YYPlayerTheme(mode: ColorSchemeMode = ColorSchemeMode.System, accent: Color 
             button = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium), subtitle = TextStyle(fontSize = 14.sp),
             title1 = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Normal), title2 = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Medium))
     }
-    MiuixTheme(controller = controller, textStyles = typography, content = content)
+    MiuixTheme(controller = controller, textStyles = typography) {
+        if (glassAvailable) Api33Glass.OverlayHost(captureGlassPage, content) else content()
+    }
 }

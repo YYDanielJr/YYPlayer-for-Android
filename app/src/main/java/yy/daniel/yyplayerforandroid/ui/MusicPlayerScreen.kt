@@ -180,24 +180,22 @@ internal fun MusicPlayerScreen(snapshot: PlaybackSnapshot, backend: PlaybackBack
         // Observe without consuming: the native pager and child controls own their gestures.
         awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Final) }
     }.semantics { stateDescription = "音乐详情" }) {
-        MusicAmbientBackground(theme, dark)
+        val backdrop = rememberHyperBackdrop()
+        MusicAmbientBackground(theme, dark, backdrop.capture)
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth > maxHeight * 1.2f
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().musicJourney(journeyProgress, journeyOrigin, reduceMotion).padding(horizontal = 12.dp).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                     MusicAction(PlayerIcons.Back, "收起音乐详情", onBack, foreground, reduceMotion,
                         modifier = Modifier.graphicsLayer { rotationZ = -90f })
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        listOf("封面", "歌词").forEachIndexed { index, label ->
-                            val selected = if (wide) wideLyrics == (index == 1) else pager.currentPage == index
-                            Surface(onClick = { if (wide) wideLyrics = index == 1 else select(index) }, color = if (selected) foreground.copy(alpha = .09f) else Color.Transparent,
-                                shape = CircleShape, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 64.dp)) {
-                                Box(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
-                                    Text(label, color = foreground.copy(alpha = if (selected) 1f else .5f), fontSize = 14.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                                }
-                            }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        val selected = when {
+                            !wide -> pager.currentPage
+                            wideLyrics -> 1
+                            else -> 0
                         }
+                        HyperTabs(listOf("封面", "歌词"), selected, { if (wide) wideLyrics = it == 1 else select(it) },
+                            Modifier.widthIn(max = 168.dp).fillMaxWidth(), backdrop)
                     }
                     if (audioOutput != null) MusicAction(PlayerIcons.Tune, "音频输出", { menu = "output" }, foreground, reduceMotion)
                     MusicAction(PlayerIcons.More, "歌词与播放选项", { menu = "options" }, foreground, reduceMotion)
@@ -339,9 +337,9 @@ internal fun MusicOutputDialog(state: yy.daniel.yyplayerforandroid.audio.AudioOu
 }
 
 @Composable
-private fun MusicAmbientBackground(theme: Color, dark: Boolean) {
+private fun MusicAmbientBackground(theme: Color, dark: Boolean, modifier: Modifier) {
     val base = if (dark) lerp(Color(0xFF11151B), theme, .17f) else lerp(Color(0xFFF4F4F1), theme, .12f)
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().then(modifier)) {
         drawRect(base)
         drawRect(Brush.radialGradient(listOf(theme.copy(alpha = if (dark) .46f else .29f), Color.Transparent),
             center = Offset(size.width * .08f, size.height * .25f), radius = size.height * .75f))

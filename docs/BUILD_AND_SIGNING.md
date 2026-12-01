@@ -4,6 +4,8 @@
 
 ## 构建与命名
 
+`dev-glass` 构建需要 Android SDK Platform 37.2，以满足 Miuix 0.9.5-rc03 的 AAR 元数据要求。目标 SDK 为 37，最低为 26。
+
 在工程根目录运行：
 
 ```powershell

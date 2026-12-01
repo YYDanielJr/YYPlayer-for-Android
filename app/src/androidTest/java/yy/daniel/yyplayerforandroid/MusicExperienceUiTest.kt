@@ -504,6 +504,35 @@ class MusicExperienceUiTest {
             }
         }
     }
+    @Test fun tabletSettingsStayBesideNavigationAndMusicSpeedKeepsPlayback() = fixture {
+        org.junit.Assume.assumeTrue(compose.activity.resources.configuration.smallestScreenWidthDp >= 600)
+        val settings = compose.onNodeWithText("设置")
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(settings.fetchSemanticsNode().boundsInRoot.center.y > screen.height * .85f)
+        compose.onNodeWithText("歌手").performClick()
+        settings.performClick()
+        compose.onNodeWithText("减少动态效果").assertIsDisplayed()
+        compose.onNodeWithContentDescription("视频").assertIsDisplayed()
+        evidence("u30-tablet-settings")
+        compose.onNodeWithText("屏幕方向").performScrollTo().performTouchInput {
+            // The floating playback dock can overlap the middle of the last visible row.
+            click(androidx.compose.ui.geometry.Offset(width * .92f, center.y))
+        }
+        compose.onNodeWithText("横屏").assertIsDisplayed()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("减少动态效果").assertExists()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("按歌手浏览").assertExists()
+        compose.onNodeWithTag("library-mini-player").performClick()
+        compose.onAllNodesWithContentDescription("上一首").assertCountEquals(1)
+        compose.onNodeWithText("1×").performClick()
+        compose.onNodeWithText("播放速度").assertIsDisplayed()
+        evidence("u30-speed")
+        compose.onNodeWithText("1.5×").performClick()
+        compose.waitUntil(5000) { compose.activity.runtime.playback.state.value.speed == 1.5f }
+        compose.onNodeWithText("1.5×").performClick()
+        compose.onNodeWithText("1×").performClick()
+    }
     @Test fun tabletCoverKeepsControlsLeftAndLyricsFullHeight() = fixture(withLyrics = true) {
         org.junit.Assume.assumeTrue(compose.activity.resources.configuration.smallestScreenWidthDp >= 600)
         compose.onNodeWithTag("library-mini-player").performClick()

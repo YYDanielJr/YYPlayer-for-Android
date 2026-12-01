@@ -1,5 +1,39 @@
 # 进度与交接记录
 
+## 2026-12-01 · U32 悬浮播放栏改用桌面 Dock 风格的液态玻璃
+
+按最新桌面 Dock 和文件夹参考，移除 U31 的固定烟灰面层，保留原 50dp 圆角参数。`Api33Glass` 对正在滚动的页面启用折射与光照，`HyperBackdrop`、`HyperDesign` 将随局部亮度切换的文字和播放图标叠在玻璃上。
+
+小米平板 7S Pro／HyperOS 4 的明暗主题下，同一块播放栏可同时透出深绿和琥珀色，斜线在上下缘各偏移约 9px 和 12px。平板 3 项专项、API 36 手机模拟器 4 项回归、正式 debug／release、39 项 JVM 测试与 lint 通过，lint 有 5 个既有警告。优化版 0.1.7／8 共存 QA 已保留数据安装到平板并冷启动。API 26–32 沿用实色回退，本轮未复测。日常歌单观感待用户复核。[平板裁图、光学测量与命令](validation/glass-u32/README.md)
+
+## 2026-12-01 · U31 悬浮播放栏、歌曲菜单和全高抽屉模糊
+
+- **悬浮播放栏**　Api33Glass、HyperDesign 沿用原 50dp 圆角参数，给实际页面采样加上 60dp 模糊、烟灰色半透明面层和边缘高光。平板白底测试中，栏内样点由 RGB 253/253/253 变为 195/191/198。平板与手机模拟器的明暗主题均通过红蓝底色、滚动和标题对比度测试。
+- **歌曲菜单**　LibraryScreens 在支持玻璃的设备上使用 Api33Glass 封装的 GlassIconDropdownMenu。三点按钮与图标共同提供动画锚点。用根弹层绘制菜单，实际折叠结束后释放遮罩。平板定格检查了中间宽度、完全展开、系统返回和“加入歌单”后续弹窗。
+- **视频抽屉**　VideoBlurBackdrop 与 VideoSettingsDrawer 对整块抽屉背景做 GPU 高斯模糊，标题、滚动区和底部按钮在其上绘制。旧版 libmpv 的前三个高度仍可辨认条纹，新版 Media3／libmpv 的动态红、蓝条纹在全部七个高度均通过。另验证了滑入滑出、滚动和子页返回。
+- **验证与交付**　小米平板 7S Pro 的 12 项及 Android 16 手机模拟器的 7 项 instrumentation 通过。补充的平板菜单定格测试通过。离线 Debug、Release、测试 APK、39 项 JVM 测试及 lint 通过（0 错误、5 个既有警告）。四个应用 APK 的 16KB 对齐检查通过。R8 优化的 arm64 共存 QA 签名验证与保留数据安装成功，从实际首页打开歌曲菜单并返回成功。版本 0.1.7／8。本轮未复测 API 26–32，通知栏材质的最终观感待用户复核。[截图、像素与命令](validation/glass-u31/README.md)
+
+## 2026-12-01 · U30 平板分栏、音乐控制与视频抽屉
+
+在 `dev-glass` 处理用户的六项截图反馈，应用版本 0.1.7／8，Miuix 0.9.5-rc03。
+
+- **首页和设置**　YYPlayerApp 与 PlayerHostActivity 复用设置、方向、歌词显示和音频输出页面。平板从侧栏底部进入右栏，返回恢复媒体库分类。手机保持独立 SettingsActivity。Api33Glass 为首页导航接入上游 CommonMediumBold 明暗预设与 60dp 材质。LibraryScreens 和 MusicLibraryBrowser 从歌曲行打开 Miuix 锚定菜单。
+- **音乐与视频**　MusicPlayerScreen 恢复原版无底板控制行，PlayerScreens 的倍速弹窗将选项背景设为透明，选中标记与真实变速保留。VideoPlayerPage 和 VideoSettingsDrawer 仅在横屏抽屉显示时采样正在播放的画面。API 33 及以上使用官方玻璃，VideoBlurBackdrop 为 Android 12／12L 提供 GPU 高斯模糊。
+- **构建**　QA debug、androidTest、release 和正式 assembleDebug、assembleRelease、assembleDebugAndroidTest、testDebugUnitTest、lintDebug 均 exit 0。39 项 JVM 测试通过，lint 为 0 错误、5 项既有警告。四个正式 APK 各含 12 个原生库，16 KB 对齐检查全部通过。
+- **设备**　小米平板 7S Pro（25053RP5CC、arm64、API 37、OS4.0.6.0.XOTCNXM）11 项通过，API 36 手机模拟器 5 项、API 32 横屏模拟器 3 项通过。Media3 与 libmpv 均通过真实视频的动态像素断言。R8 优化版 QA 已用 install -r 覆盖安装到平板，实际点击验证设置分栏、歌曲菜单、倍速和收起。截图与命令见[本轮验证](validation/glass-u30/README.md)。
+- **边界**　API 26–30 使用半透明抽屉，本轮未在该范围运行。手机验证使用模拟器，最终视觉手感由用户在平板复核。
+
+## 2026-12-01 · U29 HyperOS 4 液态玻璃
+
+按用户要求，从 `dev` 的 `4775fa1` 新建 `dev-glass`。Miuix 已从 0.9.4 升级到 0.9.5-rc03，应用版本为 0.1.7／8。
+
+- **参考与实现**　逐版核对 beta01 至 rc03 的七份发布记录，对照官方 GlassPage 和用户的 HyperOS 4 第一方应用录像。媒体库与二级页共用玻璃页头、分页和悬浮播放栏。歌曲详情底部工具栏、平板侧栏、弹窗及按钮、选项菜单、搜索与文本输入均采用上游组件。设置与歌曲等连续阅读区域沿用录像中的实色分组。
+- **文件与兼容**　版本目录和 app Gradle 脚本接入 glass、symbols 与上游 AAR 要求的 compileSdk 37.2。Api33Glass、HyperBackdrop、HyperDesign 和 YYPlayerTheme 负责采样、模态层和低版本回退。库页、播放页、搜索与歌词设置接入这些入口。分页手势适配新 API。Android 26–32 走实色绘制。视频窗口使用上游的无背景采样弹窗，Surface 独立输出。技术约定见 [ADR 0002](adr/0002-api33-blur-facade.md)。
+- **构建与检查**　正式 `assembleDebug assembleRelease assembleDebugAndroidTest testDebugUnitTest lintDebug --offline`、QA `assembleDebug assembleDebugAndroidTest -PdeviceQa=true --offline`、玻璃依赖的 `dependencyInsight` 均 exit 0。39 项 JVM 测试全部通过。Lint 0 错误、5 项警告，含 4 项版本提示和已有的 ExportedService。双 ABI 的四个正式 APK 各 12 个原生库，`Verify-MpvArtifact.py` 的 ELF 与未压缩 ZIP 16 KB 对齐检查均 exit 0。
+- **设备与素材**　在 x86_64 模拟器使用可共存 QA 包，直接运行 instrumentation。API 36 手机 14 项、API 32 手机 5 项、API 36 横屏平板 2 项均通过，包含跨设备重复用例。覆盖玻璃采样、旧系统实色回退、深色嵌套弹窗、库页、歌词设置、封面展开与真实播放控制。平板另以侧栏实际点击打开视频库与设置。API 32／36 各自通过 R8 release 的冷启动、设置向导、添加媒体弹窗与设置页检查。测试使用自制音频、歌词和几何封面。
+- **过程中修复**　Android 12L 上开启在线搜索后，库页来回切换会使折叠标题横移，已统一两页操作区预留宽度并复测。两个旧测试选择器更新为现有文案“从媒体库移除”。API 36 上 Compose 强制重绘截图曾超时，像素验证改用系统合成后的截图，先确认背景已换色再读取工具栏。横屏视频用例要求横向视口，单独在横屏设备执行。
+- **证据与待验**　[截图、上游链接、测试输出与 APK 校验值](validation/glass-u29/README.md)。本轮没有可运行应用的 HyperOS 4 实机，录像用于设计参照。仍需在目标手机复核滚动中的折射、共享封面转场手感与 release 帧率。最低 API 26 也待单独实测。
+
 ## 2026-10-15：0.1.7 用户授权提交
 
 - 用户明确“请你帮我提交”，本次在 dev 提交 U27／U28 累计源码、测试、0.1.7／8 版本、README 与验证记录，包括新增 MediaArtworkRepository。app/release 原签名产物和用户原始 buglist.txt 保留本地，不纳入提交。

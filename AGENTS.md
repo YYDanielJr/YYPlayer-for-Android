@@ -1,5 +1,9 @@
 # YYPlayer for Android 执行规则
 
+2026-12-01 U30 · `dev-glass` 平板首页把设置固定在侧栏底部，在 MainActivity 的右栏展示设置、屏幕方向、歌词显示和音频输出。手机首页仍打开 SettingsActivity。首页导航采用 rc03 的加重材质，歌曲菜单锚定到当前行。音乐详情底部恢复 dev 的无底板操作行。视频横屏抽屉采样当前视频，兼容路径见 ADR0002，实测范围见 STATUS 的 U30 条目。
+
+2026-12-01 U29：用户指定基于 dev `4775fa1` 新建 `dev-glass` 开发 HyperOS 4 界面。本分支使用 Miuix 0.9.5-rc03、miuix-glass、miuix-icons-symbol 和 compileSdk 37.2，应用 0.1.7／8、minSdk 26、targetSdk 37。U25 的悬浮层布局、共享封面与输入行为继续适用，材质以本轮实机录像和 rc03 官方示例为准。玻璃采样与低版本隔离见 ADR0002，验证范围见 STATUS 的 U29 条目。
+
 2026-10-15 提交交接：用户明确授权提交当前 0.1.7。提交包含 U27 buglist 修复、U28 控制中心入口、版本和文档及验证记录；app/release 签名产物与原始 buglist.txt 保留本地，不纳入本次提交。下方“未提交／未授权”是各轮历史，实际提交身份以 git log 为准。本次仅提交 dev，不推送或合入 master；提交授权不等同额外视觉或硬件验收。
 
 ## 2026-10-15 U28／0.1.7 当前修复

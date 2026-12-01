@@ -1,5 +1,7 @@
 # 分阶段实施手册
 
+2026-12-01 U29–U30 已在 `dev-glass` 完成 Miuix 0.9.5-rc03 迁移与平板适配。小米平板 7S Pro 已验证左右分栏、歌曲菜单、倍速和两种视频后端的动态抽屉。手机导航另在模拟器复核。[迁移依据](validation/glass-u29/README.md) · [平板实测](validation/glass-u30/README.md)
+
 2026-10-15 U28：修复 HyperOS 控制中心打开歌曲只进首页，增加实际 SystemUI 入口与温启动／配置重建／普通桌面入口回归，更新至 0.1.7／8。返回封面后收回主页，不改变后端。详见 [U28](validation/navigation-u28/README.md) 和 STATUS。
 
 2026-10-15 U27：按 buglist.txt 修复封面回弹期间横滑残留、媒体服务通知注册、队列／向导重复控制栏与水平分页跟随；版本 0.1.6／7。保留用户 README 的功能／截图／构建／致谢框架。本轮验证状态见 [STATUS](STATUS.md) 和 [U27](validation/music-u27/README.md)，未扩大到 native 后端迁移或发布。

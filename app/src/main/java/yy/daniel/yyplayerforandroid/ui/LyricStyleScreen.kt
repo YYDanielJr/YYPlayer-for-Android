@@ -3,17 +3,13 @@ package yy.daniel.yyplayerforandroid.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,9 +82,8 @@ internal fun LyricStyleScreen(style: LyricStyle, onStyle: (LyricStyle) -> Unit, 
             HyperSettingRow(name, onClick = { setColor(color) })
         }
         Text("自定义颜色", Modifier.padding(horizontal = DialogContentInset, vertical = 10.dp), fontSize = 14.sp, color = Muted)
-        BasicTextField(hex, { hex = it.take(9); error = null }, Modifier.padding(horizontal = DialogContentInset).fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)).padding(16.dp).semantics { contentDescription = "十六进制歌词颜色" },
-            textStyle = TextStyle(color = MiuixTheme.colorScheme.onSurface, fontSize = 17.sp), singleLine = true, cursorBrush = SolidColor(MiuixTheme.colorScheme.primary))
+        HyperInput(hex, { hex = it.take(9); error = null }, "#RRGGBB",
+            Modifier.padding(horizontal = DialogContentInset).fillMaxWidth().semantics { contentDescription = "十六进制歌词颜色" })
         Text(error ?: "输入 #RRGGBB 或 #AARRGGBB", Modifier.padding(horizontal = DialogContentInset, vertical = 8.dp), color = Muted, fontSize = 13.sp)
         HyperActionButton("应用自定义颜色", onClick = {
             val parsed = LyricStyle.parseColor(hex)

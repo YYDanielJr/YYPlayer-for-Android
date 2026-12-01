@@ -10,7 +10,8 @@ import yy.daniel.yyplayerforandroid.ui.*
 import yy.daniel.yyplayerforandroid.ui.theme.YYPlayerTheme
 
 class LyricStyleUiTest {
-    @get:Rule val compose = createComposeRule()
+    val compose = createComposeRule()
+    @get:Rule val rules: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(QaForegroundRule()).around(compose)
     @Test fun bilingualSettingsSaveIndependentlyAndPreviewTranslation() {
         val style = mutableStateOf(LyricStyle())
         compose.setContent { YYPlayerTheme { LyricStyleScreen(style.value, { style.value = it }, {}) } }

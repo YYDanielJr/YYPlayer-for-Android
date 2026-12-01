@@ -24,7 +24,7 @@ tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(extractMpv) }
 android {
     namespace = "yy.daniel.yyplayerforandroid"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -128,7 +128,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.miuix.ui.android)
     implementation(libs.miuix.blur.android)
-    implementation(libs.miuix.icons.android)
+    implementation(libs.miuix.glass.android)
+    implementation(libs.miuix.icons.symbol.android)
     implementation(libs.miuix.preference.android)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)

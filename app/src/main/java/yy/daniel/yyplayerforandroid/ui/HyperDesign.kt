@@ -3,7 +3,8 @@ package yy.daniel.yyplayerforandroid.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.border
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +38,8 @@ import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
+import top.yukonga.miuix.kmp.icon.symbol.*
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.pressable
@@ -67,19 +69,23 @@ internal val Muted: Color @Composable get() = MiuixTheme.colorScheme.onSurfaceVa
 internal fun HyperPage(title: String, onBack: (() -> Unit)? = null, headerAlpha: () -> Float = { 1f },
     tabs: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
-    val backdrop = rememberHyperBackdrop(MiuixTheme.colorScheme.background)
+    val backdrop = rememberHyperBackdrop()
     val scroll = MiuixScrollBehavior(rememberTopAppBarState())
     Scaffold(containerColor = MiuixTheme.colorScheme.background, topBar = {
-        val fade = headerAlpha()
-        val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = fade)
-        TopAppBar(title = title, largeTitle = title, titlePadding = 26.dp,
-            titleColor = titleColor, largeTitleColor = titleColor,
-            color = if (backdrop.supported) Color.Transparent else MiuixTheme.colorScheme.background,
-            modifier = Modifier.testTag("hyper-top-bar").hyperGlass(backdrop, RectangleShape, .82f),
-            navigationIcon = { if (onBack != null) HyperIconButton(PlayerIcons.Back, "返回", onBack) },
-            actions = { Row(Modifier.graphicsLayer { alpha = fade }, verticalAlignment = Alignment.CenterVertically) { actions() } },
-            bottomContent = { if (tabs != null) tabs() },
-            scrollBehavior = scroll)
+        if (glassAvailable) {
+            Api33Glass.Header(title, backdrop, scroll, headerAlpha, onBack, tabs, actions)
+        } else {
+            val fade = headerAlpha()
+            val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = fade)
+            TopAppBar(title = title, largeTitle = title, titlePadding = 26.dp,
+                titleColor = titleColor, largeTitleColor = titleColor,
+                color = MiuixTheme.colorScheme.background,
+                modifier = Modifier.testTag("hyper-top-bar"),
+                navigationIcon = { if (onBack != null) HyperIconButton(PlayerIcons.Back, "返回", onBack) },
+                actions = { Row(Modifier.graphicsLayer { alpha = fade }, verticalAlignment = Alignment.CenterVertically) { actions() } },
+                bottomContent = { if (tabs != null) tabs() },
+                scrollBehavior = scroll)
+        }
     }) { padding ->
         Box(Modifier.fillMaxSize().hyperCapture(backdrop).nestedScroll(scroll.nestedScrollConnection)) { content(padding) }
     }
@@ -105,6 +111,12 @@ internal fun HyperListRow(first: Boolean, last: Boolean, modifier: Modifier = Mo
 internal fun HyperActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     primary: Boolean = true, enabled: Boolean = true, compact: Boolean = LocalDialogAction.current) {
     val colors = MiuixTheme.colorScheme
+    if (glassAvailable && compact) {
+        Api33Glass.DialogButton(primary, onClick, enabled, modifier) {
+            Text(text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+        }
+        return
+    }
     Surface(onClick = { if (enabled) onClick() }, modifier = modifier.fillMaxWidth().heightIn(min = if (compact) 50.dp else 52.dp)
         .semantics { role = Role.Button; if (!enabled) disabled() }
         .graphicsLayer { alpha = if (enabled) 1f else .4f }, shape = RoundedCornerShape(16.dp),
@@ -119,6 +131,12 @@ internal fun HyperActionButton(text: String, onClick: () -> Unit, modifier: Modi
 @Composable
 internal fun HyperIconButton(icon: ImageVector, description: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, filled: Boolean = false, tint: Color = MiuixTheme.colorScheme.onSurface, size: Dp = 48.dp) {
+    if (glassAvailable && LocalHeaderBackdrop.current !== FlatBackdrop) {
+        Api33Glass.IconButton(onClick, modifier, size) {
+            Icon(icon, description, Modifier.size(24.dp), tint = tint)
+        }
+        return
+    }
     IconButton(onClick = onClick, modifier = modifier.size(size), minHeight = size, minWidth = size, cornerRadius = size / 2,
         backgroundColor = if (filled) MiuixTheme.colorScheme.surfaceContainerHigh else Color.Transparent) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(24.dp), tint = tint) }
@@ -153,6 +171,20 @@ internal fun HyperSettingRow(title: String, summary: String? = null, value: Stri
 @Composable
 internal fun HyperSpinnerPreference(title: String, items: List<DropdownItem>, selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit) {
+    if (glassAvailable && items.all { it.children == null && it.onClick == null }) {
+        if (items.all { it.summary == null && it.icon == null && it.enabled }) {
+            Api33Glass.Dropdown(title, remember(items) { items.map { it.text } }, selectedIndex, onSelectedIndexChange)
+        } else {
+            // GlassDropdownPreference only accepts strings. The glass dialog can retain the
+            // complete Miuix DropdownItem, including device qualifications and disabled rows.
+            var show by remember { mutableStateOf(false) }
+            HyperSettingRow(title, value = items.getOrNull(selectedIndex)?.text, onClick = { show = true })
+            CompositionLocalProvider(LocalVideoSettingsInDrawer provides false) {
+                SelectionDialog(title, show, items, selectedIndex, onSelectedIndexChange, { show = false })
+            }
+        }
+        return
+    }
     WindowSpinnerPreference(title = title, items = items, selectedIndex = selectedIndex,
         insideMargin = PaddingValues(horizontal = LocalPreferenceInset.current, vertical = 18.dp),
         onSelectedIndexChange = onSelectedIndexChange)
@@ -176,8 +208,7 @@ internal fun HyperDialog(title: String, onDismiss: () -> Unit, show: Boolean = t
     }
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .65f
     // Keep this node composed while show becomes false so Miuix completes its exit animation.
-    WindowDialog(show = show, title = title, onDismissRequest = onDismiss, backgroundColor = MiuixTheme.colorScheme.surface,
-        insideMargin = DpSize(0.dp, 24.dp)) {
+    HyperDialogSurface(title, show, onDismiss) {
         Column(Modifier.heightIn(max = maxHeight)) {
             CompositionLocalProvider(LocalPreferenceInset provides DialogContentInset, LocalDialogAction provides true) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
@@ -187,6 +218,29 @@ internal fun HyperDialog(title: String, onDismiss: () -> Unit, show: Boolean = t
                 modifier = Modifier.padding(horizontal = DialogContentInset))
         }
     }
+}
+
+@Composable
+internal fun HyperDialogSurface(title: String, show: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    if (glassAvailable) Api33Glass.Dialog(title, show, onDismiss, content)
+    else WindowDialog(show = show, title = title, onDismissRequest = onDismiss, backgroundColor = MiuixTheme.colorScheme.surface,
+        insideMargin = DpSize(0.dp, 24.dp), content = content)
+}
+
+@Composable
+internal fun HyperInput(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    if (glassAvailable) Api33Glass.Input(value, onChange, label, modifier, keyboardOptions, keyboardActions, leading, trailing)
+    else TextField(value, onChange, modifier = modifier, label = label, useLabelAsPlaceholder = true, singleLine = true,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, leadingIcon = leading, trailingIcon = trailing)
+}
+
+@Composable
+internal fun HyperTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier,
+    backdrop: HyperBackdrop = LocalHeaderBackdrop.current, heavy: Boolean = false) {
+    if (glassAvailable) Api33Glass.Tabs(labels, selected, onSelect, modifier, backdrop, heavy)
+    else TabRowWithContour(labels, selected, onSelect, modifier, height = 40.dp)
 }
 
 @Composable
@@ -212,14 +266,15 @@ internal fun LibraryMiniPlayer(snapshot: PlaybackSnapshot, backend: PlaybackBack
     val interactions = remember { MutableInteractionSource() }
     val sink = remember(reduced) { if (reduced) null else SinkFeedback() }
     val shape = CircleShape
-    Surface(onClick = onOpen, modifier = modifier.fillMaxWidth().testTag("library-mini-player").pressable(interactions, indication = sink, delay = null)
-        .hyperGlass(backdrop, shape, .6f, navigationStyle = true).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = .06f), shape), shape = shape,
-        color = if (backdrop.supported) Color.Transparent else MiuixTheme.colorScheme.surface) {
+    HyperToolbar(backdrop, modifier.fillMaxWidth().pressable(interactions, indication = sink, delay = null)) { ink ->
+        Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("library-mini-player"), shape = shape, color = Color.Transparent) {
             Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 MediaArtwork(snapshot.current, Modifier.size(46.dp).then(artworkModifier), radius = 23.dp)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp).then(ink)) {
                     Text(snapshot.current?.let { if (snapshot.isVideo) displayTitle(it.title) else details.title ?: it.musicTitle }.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(if (!snapshot.isVideo) listOf(details.artist ?: snapshot.current?.artist ?: "未知歌手", details.album ?: snapshot.current?.album ?: "未知专辑").joinToString(" · ") else if (snapshot.isPlaying) "正在播放" else "已暂停", fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (!snapshot.isVideo) listOf(details.artist ?: snapshot.current?.artist ?: "未知歌手", details.album ?: snapshot.current?.album ?: "未知专辑").joinToString(" · ") else if (snapshot.isPlaying) "正在播放" else "已暂停", fontSize = 12.sp,
+                        color = if (glassAvailable) MiuixTheme.colorScheme.onSurface.copy(alpha = .87f) else Muted,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val track = MiuixTheme.colorScheme.onSurface.copy(alpha = .12f)
                 val accent = MiuixTheme.colorScheme.primary
@@ -236,9 +291,10 @@ internal fun LibraryMiniPlayer(snapshot: PlaybackSnapshot, backend: PlaybackBack
                         if (snapshot.progress > 0f) drawArc(accent, -90f, 360f * snapshot.progress, false,
                             androidx.compose.ui.geometry.Offset(inset, inset), area, style = Stroke(width, cap = StrokeCap.Round))
                     }
-                    HyperIconButton(if (snapshot.isPlaying) PlayerIcons.Pause else PlayerIcons.Play, if (snapshot.isPlaying) "暂停" else "播放", backend::togglePlayPause)
+                    HyperIconButton(if (snapshot.isPlaying) PlayerIcons.Pause else PlayerIcons.Play, if (snapshot.isPlaying) "暂停" else "播放", backend::togglePlayPause, modifier = ink)
                 }
             }
+        }
     }
 }
 
@@ -256,28 +312,28 @@ internal fun formatTime(ms: Long): String {
 
 /** All interface glyphs come from the locked Miuix icon modules; no custom vectors. */
 internal object PlayerIcons {
-    val Music = MiuixIcons.Regular.Music
-    val Video = MiuixIcons.Regular.Play
-    val Search = MiuixIcons.Regular.Search
-    val Online = MiuixIcons.Regular.CloudFill
-    val Download = MiuixIcons.Regular.Download
-    val Add = MiuixIcons.Regular.Add
-    val Back = MiuixIcons.Regular.ChevronBackward
-    val Chevron = MiuixIcons.Regular.ChevronForward
-    val Close = MiuixIcons.Regular.Close
-    val Tune = MiuixIcons.Regular.Settings
-    val More = MiuixIcons.Regular.More
-    val Play = MiuixIcons.Regular.Play
-    val Pause = MiuixIcons.Regular.Pause
-    val Next = MiuixIcons.Regular.ChevronForward
-    val Previous = MiuixIcons.Regular.ChevronBackward
-    val Heart = MiuixIcons.Regular.Favorites
-    val Queue = MiuixIcons.Regular.Playlist
-    val Order = MiuixIcons.Regular.ListView
-    val Repeat = MiuixIcons.Regular.Refresh
-    val Shuffle = MiuixIcons.Regular.Replace
-    val Edit = MiuixIcons.Regular.Edit
-    val SelectAll = MiuixIcons.Regular.SelectAll
-    val Rotate = MiuixIcons.Regular.RotateLeft
-    val Check = MiuixIcons.Regular.Ok
+    val Music = MiuixIcons.Symbol.Music1.toImageVector()
+    val Video = MiuixIcons.Symbol.Video.toImageVector()
+    val Search = MiuixIcons.Symbol.Search.toImageVector()
+    val Online = MiuixIcons.Symbol.CloudFill.toImageVector()
+    val Download = MiuixIcons.Symbol.Download.toImageVector()
+    val Add = MiuixIcons.Symbol.Add.toImageVector()
+    val Back = MiuixIcons.Symbol.ChevronBackward.toImageVector()
+    val Chevron = MiuixIcons.Symbol.ChevronForward.toImageVector()
+    val Close = MiuixIcons.Symbol.Close1.toImageVector()
+    val Tune = MiuixIcons.Symbol.Settings.toImageVector()
+    val More = MiuixIcons.Symbol.More.toImageVector()
+    val Play = MiuixIcons.Symbol.Play.toImageVector()
+    val Pause = MiuixIcons.Symbol.Pause.toImageVector()
+    val Next = Chevron
+    val Previous = Back
+    val Heart = MiuixIcons.Symbol.Favorites.toImageVector()
+    val Queue = MiuixIcons.Symbol.Playlist.toImageVector()
+    val Order = MiuixIcons.Symbol.ListView.toImageVector()
+    val Repeat = MiuixIcons.Symbol.Refresh.toImageVector()
+    val Shuffle = MiuixIcons.Symbol.Replace.toImageVector()
+    val Edit = MiuixIcons.Symbol.Edit.toImageVector()
+    val SelectAll = MiuixIcons.Symbol.SelectAll.toImageVector()
+    val Rotate = MiuixIcons.Symbol.RotateLeft.toImageVector()
+    val Check = MiuixIcons.Symbol.Ok.toImageVector()
 }

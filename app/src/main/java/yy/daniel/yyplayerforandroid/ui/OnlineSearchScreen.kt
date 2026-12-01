@@ -7,14 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -22,7 +20,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -221,15 +218,14 @@ private fun OnlineSongArtwork(repository: OnlineRepository, song: OnlineSong, al
 @Composable
 private fun OnlineSearchInput(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
     busy: Boolean, hint: String, onSources: () -> Unit) {
-    Surface(Modifier.padding(horizontal = PageGutter, vertical = 8.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MiuixTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(PlayerIcons.Search, null, Modifier.size(22.dp), tint = Muted)
-            BasicTextField(query, onQuery, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 16.dp), singleLine = true,
-                textStyle = TextStyle(color = MiuixTheme.colorScheme.onSurface, fontSize = 16.sp), cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                decorationBox = { field -> if (query.isEmpty()) Text(hint, color = Muted, fontSize = 16.sp); field() })
-            HyperIconButton(PlayerIcons.Tune, "选择 API 与来源", onSources)
-            HyperIconButton(PlayerIcons.Search, if (busy) "正在搜索" else "搜索", { if (!busy) onSearch() })
-        }
-    }
+    HyperInput(query, onQuery, hint, Modifier.padding(horizontal = PageGutter, vertical = 8.dp).fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        leading = { Icon(PlayerIcons.Search, null, Modifier.size(22.dp), tint = Muted) },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HyperIconButton(PlayerIcons.Tune, "选择 API 与来源", onSources)
+                HyperIconButton(PlayerIcons.Search, if (busy) "正在搜索" else "搜索", { if (!busy) onSearch() })
+            }
+        })
 }

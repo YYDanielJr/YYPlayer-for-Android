@@ -33,7 +33,7 @@ internal fun PlaybackPageHost(
     MusicExpansionHost(activity) { music ->
         Box(Modifier.fillMaxSize().then(music.backgroundModifier).imePadding()) {
             Box(Modifier.fillMaxSize().testTag("playback-page-content")
-                .hyperCapture(backdrop).background(MiuixTheme.colorScheme.background)) {
+                .then(if (hasMedia) backdrop.capture else Modifier).background(MiuixTheme.colorScheme.background)) {
                 CompositionLocalProvider(LocalPlaybackBottomSpace provides if (hasMedia) dockHeight else 0.dp) {
                     content()
                 }

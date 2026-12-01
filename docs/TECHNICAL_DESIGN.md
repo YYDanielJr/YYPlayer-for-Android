@@ -1,5 +1,7 @@
 # Android 技术设计与选型
 
+2026-12-01 U29，`dev-glass` 使用 Miuix 0.9.5-rc03 的玻璃组件。页头、悬浮工具栏和弹窗分别采样下方内容，低于 API 33 的窗口使用实色组件。[材质与版本隔离](adr/0002-api33-blur-facade.md)
+
 2026-10-15 U28／0.1.7：MainActivity 统一消费媒体导航。显式 open_music 或 SystemUI 来源的 MAIN／LAUNCHER（需当前已有音频）展开封面并清除旧压栈返回标记，返回收回主页。onNewIntent 更新 Intent 后读取 referrer；该字段仅为 UI 导航提示。仅首次创建消费入口，配置重建使用已保存展开状态。唯一播放引擎和服务不变，见 [U28](validation/navigation-u28/README.md)。
 
 2026-10-15 U27／0.1.6：MediaSession 创建后显式 addSession，确保没有外部 MediaController 绑定时也启动 Media3 通知／前台服务追踪。ArtworkCache 从 Composable 文件移到 playback 仓库供 UI 与服务共享；后台限量读取，服务压缩最长边 384px 封面字节，按媒体代次／Player 身份／revision 拒绝过期元数据。队列和向导排除悬浮栏，其他二级页默认复用完整宿主动效；详情待共享封面回弹结束再接受输入，分页按元素水平跟随。详见 [U27](validation/music-u27/README.md)。
@@ -89,11 +91,11 @@ Android 根目录仅有 `:app`，`MainActivity.kt` 显示 Greeting，Material3 �
 | 项目 | 当前/候选 | 锁定动作 |
 | --- | --- | --- |
 | applicationId/namespace | `yy.daniel.yyplayerforandroid` | 保持 |
-| Android | minSdk 26、compileSdk/targetSdk 37 | 保持现有；API 34 音频属性用版本隔离；验证 37 大屏行为 |
+| Android | minSdk 26、compileSdk 37.2、targetSdk 37 | 37.2 满足上游 AAR 元数据要求，API 34 音频属性用版本隔离 |
 | AGP / Gradle | 当前 9.4.1 / 9.6.0 | 保持，9.6 满足 AGP 9.4 最低要求；保留 wrapper SHA256 |
 | Kotlin/Compose compiler | 已锁 2.4.20 | 保持 catalog 与 Compose 插件一致；AGP9 内置 Kotlin，不重复添加 kotlin-android |
 | Compose runtime/foundation/ui | 已锁 BOM 2026.09.00 | 保持 catalog 与实际依赖一致，不凭日期编造版本 |
-| Miuix | 已锁 0.9.4 | 使用 catalog 中官方 Android artifact `miuix-ui-android`；blur 按 ADR0002 隔离，不混旧坐标 |
+| Miuix | 已锁 0.9.5-rc03 | 使用官方 Android variant，玻璃组件、背景采样和图标符号与 UI 同版 |
 | Media3 | 已锁 1.11.1 | common／session／exoplayer 等统一版本；当前实际依赖 ExoPlayer，UI 自绘 |
 | NDK / CMake | 本机已安装 28.2.13676358 / 3.22.1 | Gradle、CI、全部第三方统一；不得临时混入旧 libc++ |
 | C++ | C++17、libc++_shared | 一套 runtime，异常不穿越 C/JNI；业务错误用分类 Result |
@@ -103,9 +105,9 @@ Android 根目录仅有 `:app`，`MainActivity.kt` 显示 Greeting，Material3 �
 | 控制协议 JSON | C++ nlohmann/json 3.12.0；Kotlin kotlinx.serialization | header-only版本/hash固定，MIT notices；Kotlin插件与compiler对齐，禁止手写不完整JSON解析器 |
 | Room/DataStore/Coroutines/Coil/导航 | S00 查询稳定发布与 minSdk | 在 version catalog 固定完整版本；Navigation Compose 优先，手势播放器不交给第三方导航手势 |
 
-AGP 9 已内置 Kotlin，不照抄旧教程添加 `org.jetbrains.kotlin.android`；需要更高 KGP 时按官方 built-in Kotlin 方法调整实际 compiler 依赖。Compose compiler 插件与实际 Kotlin compiler 对齐。Android app 不因为引用 Miuix KMP artifact 就改成全项目 KMP；也不把 Compose Multiplatform plugin 版本直接当 Android BOM 编号。[AGP Kotlin](https://developer.android.com/build/releases/agp-9-0-0-release-notes)、[Miuix 0.9.4 版本目录](https://github.com/compose-miuix-ui/miuix/blob/v0.9.4/gradle/libs.versions.toml)。
+AGP 9 内置 Kotlin，Compose compiler 插件与实际 Kotlin compiler 对齐。应用沿用 Android BOM 和 Miuix 的 Android variant。[AGP Kotlin](https://developer.android.com/build/releases/agp-9-0-0-release-notes) · [Miuix rc03 版本目录](https://github.com/compose-miuix-ui/miuix/blob/v0.9.5-rc03/gradle/libs.versions.toml)
 
-Miuix APIs 处于实验阶段，项目只在 designsystem 中直接依赖/包装它。0.9.4 与旧版本模块/API 有变化，不能拼接旧 `miuix` artifact 示例和新 `miuix-ui` imports。先建立主题、按钮、卡片、设置项的最小可编译样例，再铺页面。首版不依赖 minSdk 33 的 miuix-blur，使用半透明渐变和预先模糊封面；以后确需真实 blur 时独立 API33 flavor/module，不以运行时 if 掩盖 manifest minSdk 冲突。[Miuix release](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.4)。
+设计系统通过 Api33Glass 访问玻璃和背景采样 API，普通页面通过不含着色器类型的入口调用。API 32 的 R8 冷启动、设置弹窗与实色回退已有模拟器验证。[Miuix rc03 发布记录](https://github.com/compose-miuix-ui/miuix/releases/tag/v0.9.5-rc03) · [U29 验证](validation/glass-u29/README.md)
 
 ## 5. 模块和目录
 

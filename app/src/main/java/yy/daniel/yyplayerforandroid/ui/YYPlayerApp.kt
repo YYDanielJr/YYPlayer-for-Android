@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,11 +29,18 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
-import top.yukonga.miuix.kmp.utils.horizontalPagerSwipeOverride
+import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalConfiguration
+import yy.daniel.yyplayerforandroid.SettingsContent
+import yy.daniel.yyplayerforandroid.AudioOutputContent
 import yy.daniel.yyplayerforandroid.MainActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import yy.daniel.yyplayerforandroid.playback.*
+
+private enum class SettingsPane { MAIN, ORIENTATION, LYRICS, OUTPUT }
 
 internal enum class ThemeChoice(val label: String, val mode: ColorSchemeMode) {
     SYSTEM("跟随系统", ColorSchemeMode.System), LIGHT("浅色", ColorSchemeMode.Light), DARK("深色", ColorSchemeMode.Dark),
@@ -140,8 +149,14 @@ fun YYPlayerApp(activity: MainActivity) {
         val videoGrid = rememberLazyGridState()
         Scaffold(containerColor = MiuixTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
-                val wide = maxWidth >= 600.dp && maxWidth > maxHeight
+                val wide = maxWidth >= 600.dp && LocalConfiguration.current.smallestScreenWidthDp >= 600
+                var settings by rememberSaveable { mutableStateOf<SettingsPane?>(null) }
+                val pages = rememberSaveableStateHolder()
+                fun backFromSettings() { settings = if (settings == SettingsPane.MAIN) null else SettingsPane.MAIN }
+                BackHandler(settings != null && !musicExpanded) { backFromSettings() }
                 val pager = rememberPagerState(initialPage = if (kind == MediaKind.AUDIO) 0 else 1, pageCount = { 2 })
+                val fling = PagerDefaults.flingBehavior(pager, snapAnimationSpec = PagerNavigationSpringSpec)
+                val nativeScroll = PagerDefaults.pageNestedScrollConnection(pager, Orientation.Horizontal)
                 // Title, actions and tabs are hoisted out of the pager, so only the content below the tabs slides.
                 // The title follows the pager offset instead of a fixed timeline, so the fade tracks the gesture
                 // and swaps the text exactly when the pages cross.
@@ -153,44 +168,70 @@ fun YYPlayerApp(activity: MainActivity) {
                     query = ""
                 }
                 fun select(index: Int) {
+                    settings = null
                     navJob?.cancel()
-                    navJob = scope.launch { if (preferences.reduceMotion) pager.scrollToPage(index) else pager.springAnimateToPage(index) }
+                    navJob = scope.launch { if (reduceMotion) pager.scrollToPage(index) else pager.springAnimateToPage(index) }
                 }
-                Row(Modifier.fillMaxSize().then(music.backgroundModifier)) {
-                    if (wide) LibrarySidebar(pager.currentPage, ::select, activity::openSettings)
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        HyperPage(title = headerTitle, headerAlpha = titleAlpha,
-                            tabs = if (wide) null else { { LibraryTabs(pager.currentPage, ::select) } },
-                            actions = {
-                                LibraryHeaderActions(isMusic = pager.currentPage == 0, managing = activePage.managing,
-                                    onSearch = { searching = !searching; if (!searching) query = "" },
-                                    onOnline = if (preferences.onlineMusic) activity::openOnlineSearch else null,
-                                    onSettings = activity::openSettings, onImport = ::pick,
-                                    onExitManagement = activePage::finish)
-                            }) { padding ->
-                            Box(Modifier.fillMaxSize()) {
-                                HorizontalPager(pager, Modifier.fillMaxSize().hyperCapture(backdrop)
-                                    .horizontalPagerSwipeOverride(pager, enabled = !searching && !preferences.reduceMotion, onIntercepted = { navJob?.cancel() }),
-                                    userScrollEnabled = preferences.reduceMotion && !searching,
-                                    pageNestedScrollConnection = PagerGestureNestedScrollConnection) { index ->
-                                    val mediaKind = if (index == 0) MediaKind.AUDIO else MediaKind.VIDEO
-                                    LibraryContent(mediaKind, if (index == 0) audioPage else videoPage, musicList, videoGrid, padding,
-                                        library.filter { it.kind == mediaKind }, snapshot, preferences.favorites,
-                                        loading, searching, query, { query = it }, { searching = false; query = "" },
-                                        onImport = ::pick, onPlay = ::play,
-                                        onFavorite = { runtime.toggleFavorite(it.uri.toString()) }, onRemove = ::remove,
-                                        bottomSpace = if (snapshot.current != null) 128.dp else 28.dp,
-                                        onBatch = ::manage, isActive = index == pager.currentPage, collections = runtime.collections,
-                                        onPlayQueue = { items, start -> if (items.isNotEmpty()) { playback.play(items, start); musicExpanded = true } },
-                                        onEnqueue = { items, next -> playback.enqueue(items, next); notice = if (next) "已安排下一首播放" else "已加入播放队列" })
+                val railBackdrop = if (wide && glassAvailable) rememberHyperBackdrop() else FlatBackdrop
+                Box(Modifier.fillMaxSize().then(music.backgroundModifier)) {
+                    Row(Modifier.fillMaxSize().hyperCapture(railBackdrop)) {
+                        if (wide) {
+                            if (glassAvailable) Spacer(Modifier.width(192.dp))
+                            else LibrarySidebar(if (settings == null) pager.currentPage else 2, ::select) { settings = SettingsPane.MAIN }
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            val pane = settings
+                            if (pane != null) {
+                                Box(Modifier.fillMaxSize().hyperCapture(backdrop)) {
+                                    CompositionLocalProvider(LocalPlaybackBottomSpace provides if (snapshot.current != null) 108.dp else 0.dp) {
+                                        pages.SaveableStateProvider(pane) {
+                                            when (pane) {
+                                                SettingsPane.MAIN -> activity.SettingsContent(::backFromSettings,
+                                                    { settings = SettingsPane.ORIENTATION }, { settings = SettingsPane.LYRICS }, { settings = SettingsPane.OUTPUT })
+                                                SettingsPane.ORIENTATION -> OrientationPage(preferences.orientation, runtime::setOrientation, ::backFromSettings)
+                                                SettingsPane.LYRICS -> LyricStyleScreen(preferences.lyricStyle, runtime::setLyricStyle, ::backFromSettings)
+                                                SettingsPane.OUTPUT -> activity.AudioOutputContent(::backFromSettings)
+                                            }
+                                        }
+                                    }
                                 }
-                                if (snapshot.current != null) LibraryMiniPlayer(snapshot, playback, backdrop, ::openCurrent,
-                                    Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth()
-                                        .imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), reduceMotion,
-                                    artworkModifier = music.artworkModifier)
+                            } else pages.SaveableStateProvider("library") {
+                                HyperPage(title = headerTitle, headerAlpha = titleAlpha,
+                                    tabs = if (wide) null else { { LibraryTabs(pager.currentPage, ::select) } },
+                                    actions = {
+                                        LibraryHeaderActions(isMusic = pager.currentPage == 0, managing = activePage.managing,
+                                            onSearch = { searching = !searching; if (!searching) query = "" },
+                                            onOnline = if (preferences.onlineMusic) activity::openOnlineSearch else null,
+                                            onSettings = if (wide) null else activity::openSettings, onImport = ::pick,
+                                            onExitManagement = activePage::finish)
+                                    }) { padding ->
+                                    Box(Modifier.fillMaxSize()) {
+                                        HorizontalPager(pager, Modifier.fillMaxSize().then(if (snapshot.current != null) backdrop.capture else Modifier)
+                                            .pagerGestureOverride(pager, fling, enabled = !searching && !reduceMotion, onTriggered = { navJob?.cancel() }),
+                                            flingBehavior = fling, userScrollEnabled = reduceMotion && !searching,
+                                            pageNestedScrollConnection = if (reduceMotion) nativeScroll else PagerGestureNestedScrollConnection) { index ->
+                                            val mediaKind = if (index == 0) MediaKind.AUDIO else MediaKind.VIDEO
+                                            LibraryContent(mediaKind, if (index == 0) audioPage else videoPage, musicList, videoGrid, padding,
+                                                library.filter { it.kind == mediaKind }, snapshot, preferences.favorites,
+                                                loading, searching, query, { query = it }, { searching = false; query = "" },
+                                                onImport = ::pick, onPlay = ::play,
+                                                onFavorite = { runtime.toggleFavorite(it.uri.toString()) }, onRemove = ::remove,
+                                                bottomSpace = if (snapshot.current != null) 128.dp else 28.dp,
+                                                onBatch = ::manage, isActive = index == pager.currentPage, collections = runtime.collections,
+                                                onPlayQueue = { items, start -> if (items.isNotEmpty()) { playback.play(items, start); musicExpanded = true } },
+                                                onEnqueue = { items, next -> playback.enqueue(items, next); notice = if (next) "已安排下一首播放" else "已加入播放队列" })
+                                        }
+                                    }
+                                }
                             }
+                            if (snapshot.current != null) LibraryMiniPlayer(snapshot, playback, backdrop, ::openCurrent,
+                                Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth()
+                                    .imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), reduceMotion,
+                                artworkModifier = music.artworkModifier)
+
                         }
                     }
+                    if (wide && glassAvailable) Api33Glass.Sidebar(if (settings == null) pager.currentPage else 2, ::select, { settings = SettingsPane.MAIN }, railBackdrop)
                 }
                 if (notice != null) HyperNotice(notice!!, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 108.dp))
 

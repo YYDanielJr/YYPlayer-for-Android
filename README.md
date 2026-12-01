@@ -8,7 +8,7 @@
 
 ### 软件本体
 
-- 使用Miuix组件实现小米HyperOS风格的设计
+- 使用 Miuix 0.9.5-rc03 的玻璃导航、悬浮播放栏与倍速弹窗。平板从侧栏底部打开右栏设置，歌曲操作从当前行展开。Android 13 及以上的视频工具抽屉支持实时玻璃，Android 12／12L 使用高斯模糊
 - 按架构分包，Release 启用代码与资源压缩
 - 支持明暗主题、强调色与减少动态效果；搜索和设置等页面可从播放栏原地展开、收回音乐详情
 
@@ -29,6 +29,8 @@
 
 ## 截图
 
+[查看小米平板 7S Pro 的导航、设置、音乐控制与视频抽屉截图](docs/validation/glass-u30/README.md)。下列六张为 0.1.7 原界面。
+
 ![首页](./images/1.jpg)
 ![封面页](./images/2.jpg)
 ![歌词页](./images/3.jpg)
@@ -38,7 +40,7 @@
 
 ## 构建与运行方式
 
-使用 Android Studio 打开工程，配置 JDK 17 或更高版本、Android SDK 37、NDK 28.2.13676358 和 CMake 3.22.1。SDK 路径写入本地 `local.properties`。在项目根目录运行：
+使用 Android Studio 打开工程，配置 JDK 17 或更高版本、Android SDK Platform 37.2、NDK 28.2.13676358 和 CMake 3.22.1。SDK 路径写入本地 `local.properties`。在项目根目录运行：
 
 ```powershell
 ./gradlew.bat assembleDebug

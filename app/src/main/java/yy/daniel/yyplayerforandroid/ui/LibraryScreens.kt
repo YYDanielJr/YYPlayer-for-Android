@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
@@ -23,12 +22,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,13 +33,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.menu.WindowIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import yy.daniel.yyplayerforandroid.playback.*
 
 internal enum class MusicBatchAction { PLAY, FAVORITE, UNFAVORITE, REMOVE }
-
-/** Narrower than the Miuix default so the pinned header leaves more room for the list itself. */
-private val LibraryTabHeight = 40.dp
 
 /**
  * Multi-select state shared by the hoisted header action and one library page.
@@ -87,20 +82,20 @@ internal fun rememberLibraryPageController(): LibraryPageController =
 /** Pinned tab row: it belongs to the header, so only the content below it ever slides. */
 @Composable
 internal fun LibraryTabs(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    TabRowWithContour(listOf("音乐", "视频"), selected, onSelect,
-        modifier.fillMaxWidth().testTag("library-tabs").padding(horizontal = PageGutter, vertical = 8.dp), height = LibraryTabHeight,
-        colors = TabRowDefaults.tabRowColors(backgroundColor = MiuixTheme.colorScheme.onSurface.copy(alpha = .07f),
-            selectedBackgroundColor = MiuixTheme.colorScheme.surface,
-            selectedContentColor = MiuixTheme.colorScheme.primary))
+    HyperTabs(listOf("音乐", "视频"), selected, onSelect,
+        modifier.fillMaxWidth().testTag("library-tabs").padding(horizontal = PageGutter, vertical = 8.dp), heavy = true)
 }
 
 /** Header actions of the active library page; the caller draws them inside the shared top bar. */
 @Composable
 internal fun LibraryHeaderActions(isMusic: Boolean, managing: Boolean, onSearch: () -> Unit,
-    onOnline: (() -> Unit)?, onSettings: () -> Unit, onImport: () -> Unit, onExitManagement: () -> Unit) {
+    onOnline: (() -> Unit)?, onSettings: (() -> Unit)?, onImport: () -> Unit, onExitManagement: () -> Unit) {
+    // Both paged titles must see the same available width. Otherwise the RC top bar can
+    // re-center its collapsed title when the music-only action disappears.
+    if (!isMusic && onOnline != null) Spacer(Modifier.width(48.dp))
     HyperIconButton(PlayerIcons.Search, "搜索本地媒体", onSearch)
     if (isMusic && onOnline != null) HyperIconButton(PlayerIcons.Online, "在线搜索", onOnline)
-    HyperIconButton(PlayerIcons.Tune, "设置", onSettings)
+    if (onSettings != null) HyperIconButton(PlayerIcons.Tune, "设置", onSettings)
     if (managing) HyperIconButton(PlayerIcons.Close, "退出多选", onExitManagement)
     else HyperIconButton(PlayerIcons.Add, if (isMusic) "添加音乐" else "添加视频", onImport)
     Spacer(Modifier.width(10.dp))
@@ -173,8 +168,20 @@ internal fun CollectionTile(title: String, count: String, icon: ImageVector, col
 }
 
 @Composable
-internal fun MusicRow(media: LocalMedia, current: Boolean, onClick: () -> Unit, onMenu: () -> Unit,
-    onLongClick: () -> Unit, managing: Boolean, selected: Boolean) {
+internal fun SongActionsMenu(title: String, actions: List<DropdownItem>) {
+    if (glassAvailable) {
+        Api33Glass.SongMenu(title, actions)
+        return
+    }
+    WindowIconDropdownMenu(entry = DropdownEntry(actions), backgroundColor = Color.Transparent,
+        minHeight = 48.dp, minWidth = 48.dp) {
+        Icon(PlayerIcons.More, "$title 的选项", Modifier.size(24.dp))
+    }
+}
+
+@Composable
+internal fun MusicRow(media: LocalMedia, current: Boolean, onClick: () -> Unit,
+    onLongClick: () -> Unit, managing: Boolean, selected: Boolean, more: @Composable () -> Unit) {
     val details = rememberMediaDetails(media)
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick,
         onLongClickLabel = "多选管理")
@@ -193,7 +200,7 @@ internal fun MusicRow(media: LocalMedia, current: Boolean, onClick: () -> Unit, 
             modifier = Modifier.padding(end = 4.dp), maxLines = 1)
         if (managing) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Checkbox(if (selected) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off, { onClick() }, Modifier.size(24.dp))
-        } else HyperIconButton(PlayerIcons.More, "${media.title} 的选项", onMenu)
+        } else more()
     }
 }
 
@@ -233,15 +240,9 @@ internal fun SearchInput(query: String, onQuery: (String) -> Unit, onClose: () -
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Surface(modifier.fillMaxWidth().padding(vertical = 8.dp), shape = RoundedCornerShape(28.dp), color = MiuixTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(PlayerIcons.Search, null, Modifier.size(22.dp), tint = Muted)
-            BasicTextField(query, onQuery, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 16.dp).focusRequester(focus),
-                singleLine = true, textStyle = TextStyle(color = MiuixTheme.colorScheme.onSurface, fontSize = 16.sp),
-                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                decorationBox = { field -> if (query.isEmpty()) Text("搜索本地媒体", color = Muted, fontSize = 16.sp); field() })
-            HyperIconButton(PlayerIcons.Close, "结束搜索", { keyboard?.hide(); onClose() })
-        }
-    }
+    HyperInput(query, onQuery, "搜索本地媒体", modifier.fillMaxWidth().padding(vertical = 8.dp).focusRequester(focus),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        leading = { Icon(PlayerIcons.Search, null, Modifier.size(22.dp), tint = Muted) },
+        trailing = { HyperIconButton(PlayerIcons.Close, "结束搜索", { keyboard?.hide(); onClose() }) })
 }

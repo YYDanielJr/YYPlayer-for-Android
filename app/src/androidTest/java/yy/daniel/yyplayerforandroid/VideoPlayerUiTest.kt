@@ -174,6 +174,52 @@ class VideoPlayerUiTest {
         compose.onNodeWithContentDescription("播放").assertIsDisplayed()
         compose.runOnIdle { assertFalse(backend.state.value.isPlaying) }
     }
+    @Test fun drawerBlursMovingMedia3Video() = checkMovingDrawer(VideoEngine.MEDIA3)
+    @Test fun drawerBlursMovingMpvVideo() = checkMovingDrawer(VideoEngine.MPV)
+
+    private fun checkMovingDrawer(engine: VideoEngine) {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 31)
+        val file = File(context.cacheDir, "glass-video-stripes.mp4")
+        instrumentation.context.assets.open(file.name).use { input -> file.outputStream().use(input::copyTo) }
+        compose.runOnIdle {
+            backend.setVideoEngine(engine)
+            backend.play(listOf(LocalMedia(Uri.fromFile(file), "动态色条", MediaKind.VIDEO, "video/mp4")))
+        }
+        compose.waitUntil(15000) {
+            backend.state.value.let { it.videoEngine == engine && it.isPlaying && it.videoWidth == 480 }
+        }
+        compose.runOnIdle { backend.exoPlayer().pause(); backend.seekTo(500) }
+        compose.onNodeWithContentDescription("播放工具").performClick()
+        val drawer = compose.onNodeWithTag("video-settings-drawer").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        // The fixture switches from red to blue during playback. Each frame has fine vertical
+        // stripes. The source must retain those stripes while the glass averages adjacent pixels.
+        fun sample(blue: Boolean): Boolean {
+            val image = instrumentation.uiAutomation.takeScreenshot()
+            try {
+                fun channels(y: Int, start: Int, end: Int) = (start until end step 2).map { x ->
+                    val pixel = image.getPixel(x, y)
+                    val difference = android.graphics.Color.red(pixel) - android.graphics.Color.blue(pixel)
+                    if (blue) -difference else difference
+                }.sorted()
+                fun spread(values: List<Int>) = values[values.size * 8 / 10] - values[values.size / 5]
+                // Include both sides of the former seam under the title, as well as the footer.
+                val bands = listOf(.008f, .035f, .075f, .13f, .50f, .85f, .99f)
+                val measurements = bands.map { fraction ->
+                    val y = (drawer.top + fraction * drawer.height).toInt()
+                    val outside = channels(y, (drawer.left - drawer.width * .6f).toInt(), (drawer.left - drawer.width * .3f).toInt())
+                    val inside = channels(y, (drawer.left + drawer.width * .4f).toInt(), (drawer.left + drawer.width * .7f).toInt())
+                    Triple(spread(outside), spread(inside), inside[inside.size / 2])
+                }
+                val passed = measurements.all { (outside, inside, hue) -> outside > 80 && inside < outside * .18f && hue > 18 }
+                android.util.Log.d("YYDrawerBlur", "$engine blue=$blue outside/inside/hue $measurements")
+                return passed
+            } finally { image.recycle() }
+        }
+        compose.waitUntil(8000) { sample(blue = false) }
+        compose.runOnIdle { backend.exoPlayer().play() }
+        compose.waitUntil(12000) { sample(blue = true) }
+        compose.runOnIdle { backend.exoPlayer().pause() }
+    }
     @Test fun fingerSwipeScrollsSettingsAndHeaderReturnsToParent() {
         compose.runOnIdle { shortLandscape = true }
         compose.onNodeWithContentDescription("播放工具").performClick()

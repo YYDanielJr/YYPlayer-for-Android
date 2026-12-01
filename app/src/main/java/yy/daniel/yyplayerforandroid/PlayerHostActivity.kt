@@ -91,7 +91,8 @@ abstract class PlayerHostActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = !dark && !immersive
             }
         }
-        YYPlayerTheme(preferences.theme.mode, preferences.accent.color) {
+        YYPlayerTheme(if (immersive) top.yukonga.miuix.kmp.theme.ColorSchemeMode.Dark else preferences.theme.mode,
+            preferences.accent.color, captureGlassPage = !immersive) {
             // Full player destinations already own their controls and cover animation. All
             // other app pages inherit one dock outside their scrolling/animated content.
             if (!playbackDock || this is MainActivity || this is PlayerActivity) content()
@@ -107,38 +108,43 @@ class SettingsActivity : PlayerHostActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val preferences by runtime.preferences.collectAsStateWithLifecycle()
-            val snapshot by runtime.playback.state.collectAsStateWithLifecycle()
-            val config by runtime.online.config.collectAsStateWithLifecycle()
-            val apiMessage by runtime.online.message.collectAsStateWithLifecycle()
-            val downloadDirectory by runtime.online.downloadDirectory.collectAsStateWithLifecycle()
-            val audioOutput by runtime.audioOutput.state.collectAsStateWithLifecycle()
-            var localMessage by remember { mutableStateOf<String?>(null) }
-            val scope = rememberCoroutineScope()
-            val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) scope.launch {
-                    try { runtime.online.importConfig(uri); localMessage = null }
-                    catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { localMessage = "导入失败：${e.message ?: "配置不合法"}；保留原配置" }
-                }
-            }
-            val directoryPicker = rememberLauncherForActivityResult(DownloadTreePicker()) { result ->
-                if (result != null) try { result.persist(this); runtime.online.rememberDownloadTree(result.uri); localMessage = "下载目录已设置" }
-                catch (e: Exception) { localMessage = e.message ?: "目录授权失败" }
-            }
-            AppTheme {
-                SettingsScreen(preferences.theme, runtime::setTheme, preferences.accent, runtime::setAccent,
-                    preferences.reduceMotion, runtime::setReduceMotion, snapshot, runtime.playback::setDecoderMode,
-                    preferences.orientation, ::openOrientation, ::closePage,
-                    preferences.onlineMusic, runtime::setOnlineMusic, preferences.onlineLyrics, runtime::setOnlineLyrics,
-                    config?.providers?.joinToString("、") { it.name }.orEmpty(), localMessage ?: apiMessage,
-                    { configPicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, { directoryPicker.launch(Unit) },
-                    downloadDirectory?.let { runCatching { android.provider.DocumentsContract.getTreeDocumentId(it.toUri()).replace(':', '/') }.getOrDefault("已选择文件夹") } ?: "系统 Music（默认）",
-                    { runtime.online.rememberDownloadTree(null); localMessage = "已恢复默认 Music 下载目录" }, ::openLyricStyle, ::openSetup,
-                    audioOutput, ::openAudioOutput)
-            }
+            AppTheme { SettingsContent(::closePage) }
         }
     }
+}
+
+@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+@Composable
+internal fun PlayerHostActivity.SettingsContent(onBack: () -> Unit, onOrientation: () -> Unit = ::openOrientation,
+    onLyricStyle: () -> Unit = ::openLyricStyle, onAudioOutput: () -> Unit = ::openAudioOutput) {
+    val preferences by runtime.preferences.collectAsStateWithLifecycle()
+    val snapshot by runtime.playback.state.collectAsStateWithLifecycle()
+    val config by runtime.online.config.collectAsStateWithLifecycle()
+    val apiMessage by runtime.online.message.collectAsStateWithLifecycle()
+    val downloadDirectory by runtime.online.downloadDirectory.collectAsStateWithLifecycle()
+    val audioOutput by runtime.audioOutput.state.collectAsStateWithLifecycle()
+    var localMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try { runtime.online.importConfig(uri); localMessage = null }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { localMessage = "导入失败：${e.message ?: "配置不合法"}；保留原配置" }
+        }
+    }
+    val directoryPicker = rememberLauncherForActivityResult(DownloadTreePicker()) { result ->
+        if (result != null) try { result.persist(this); runtime.online.rememberDownloadTree(result.uri); localMessage = "下载目录已设置" }
+        catch (e: Exception) { localMessage = e.message ?: "目录授权失败" }
+    }
+    SettingsScreen(preferences.theme, runtime::setTheme, preferences.accent, runtime::setAccent,
+        preferences.reduceMotion, runtime::setReduceMotion, snapshot, runtime.playback::setDecoderMode,
+        preferences.orientation, onOrientation, onBack,
+        preferences.onlineMusic, runtime::setOnlineMusic, preferences.onlineLyrics, runtime::setOnlineLyrics,
+        config?.providers?.joinToString("、") { it.name }.orEmpty(), localMessage ?: apiMessage,
+        { configPicker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, { directoryPicker.launch(Unit) },
+        downloadDirectory?.let { runCatching { android.provider.DocumentsContract.getTreeDocumentId(it.toUri()).replace(':', '/') }.getOrDefault("已选择文件夹") } ?: "系统 Music（默认）",
+        { runtime.online.rememberDownloadTree(null); localMessage = "已恢复默认 Music 下载目录" }, onLyricStyle, ::openSetup,
+        audioOutput, onAudioOutput)
 }
 
 class LyricStyleActivity : PlayerHostActivity() {
@@ -222,22 +228,25 @@ class AudioOutputActivity : PlayerHostActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val preferences by runtime.preferences.collectAsStateWithLifecycle()
-            val output by runtime.audioOutput.state.collectAsStateWithLifecycle()
-            AppTheme {
-                AudioOutputScreen(
-                    state = output,
-                    sharing = preferences.audioSharing,
-                    transparency = preferences.audioTransparency,
-                    outputPath = preferences.audioOutputPath,
-                    onSharing = runtime::setAudioSharing,
-                    onTransparency = runtime::setAudioTransparency,
-                    onOutputPath = runtime::setAudioOutputPath,
-                    onSelectDevice = runtime::selectAudioOutputDevice,
-                    onRunSelfTest = { runtime.runAudioOutputSelfTest() },
-                    onBack = ::closePage,
-                )
-            }
+            AppTheme { AudioOutputContent(::closePage) }
         }
     }
+}
+
+@Composable
+internal fun PlayerHostActivity.AudioOutputContent(onBack: () -> Unit) {
+    val preferences by runtime.preferences.collectAsStateWithLifecycle()
+    val output by runtime.audioOutput.state.collectAsStateWithLifecycle()
+    AudioOutputScreen(
+        state = output,
+        sharing = preferences.audioSharing,
+        transparency = preferences.audioTransparency,
+        outputPath = preferences.audioOutputPath,
+        onSharing = runtime::setAudioSharing,
+        onTransparency = runtime::setAudioTransparency,
+        onOutputPath = runtime::setAudioOutputPath,
+        onSelectDevice = runtime::selectAudioOutputDevice,
+        onRunSelfTest = { runtime.runAudioOutputSelfTest() },
+        onBack = onBack,
+    )
 }

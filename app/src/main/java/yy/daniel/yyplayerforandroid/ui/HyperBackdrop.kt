@@ -1,22 +1,32 @@
 package yy.daniel.yyplayerforandroid.ui
 
 import android.os.Build
-import androidx.compose.runtime.*
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** No API33 or Miuix blur type may cross this facade into API26–32 UI classes. */
-internal class HyperBackdrop(val capture: Modifier = Modifier, val supported: Boolean = false,
-    val effect: @Composable (Modifier, Shape, Float, Boolean) -> Modifier = { modifier, _, _, _ -> modifier })
+@get:ChecksSdkIntAtLeast(api = 33)
+internal val glassAvailable: Boolean
+    get() = Build.VERSION.SDK_INT >= 33 && Api33Glass.shaderSupported()
+
+/** UI-facing capture handle. Only the API 33 implementation owns a graphics layer. */
+internal open class HyperBackdrop(val capture: Modifier)
+internal val FlatBackdrop = HyperBackdrop(Modifier)
+internal val LocalHeaderBackdrop = staticCompositionLocalOf { FlatBackdrop }
 
 @Composable
-internal fun rememberHyperBackdrop(tint: Color = MiuixTheme.colorScheme.surface): HyperBackdrop = if (Build.VERSION.SDK_INT >= 33) {
-    Api33MiuixBlur.rememberBackdrop(MiuixTheme.colorScheme.background, tint)
-} else remember { HyperBackdrop() }
+internal fun rememberHyperBackdrop(): HyperBackdrop =
+    if (glassAvailable) Api33Glass.rememberBackdrop() else FlatBackdrop
 
 internal fun Modifier.hyperCapture(backdrop: HyperBackdrop) = then(backdrop.capture)
 
 @Composable
-internal fun Modifier.hyperGlass(backdrop: HyperBackdrop, shape: Shape, alpha: Float = .65f, navigationStyle: Boolean = false) = backdrop.effect(this, shape, alpha, navigationStyle)
+internal fun HyperToolbar(backdrop: HyperBackdrop, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    if (glassAvailable) Api33Glass.Toolbar(backdrop, modifier, content)
+    else Surface(modifier, shape = CircleShape, color = MiuixTheme.colorScheme.surface) { Box { content(Modifier) } }
+}
