@@ -2,13 +2,13 @@
 
 使用Jetpack Compose前端框架、Miuix主题、libmpv/Media3后端框架编写的音频、视频二合一播放器。
 
-当前版本 **0.1.7**（versionCode 8），支持 Android 8.0（API 26）及以上，提供 arm64-v8a / x86_64 独立安装包。
+当前版本 **0.2.2**（versionCode 9），支持 Android 8.0（API 26）及以上，提供 arm64-v8a / x86_64 独立安装包。
 
 ## 功能
 
 ### 软件本体
 
-- 使用 Miuix 0.9.5-rc03 的玻璃导航、悬浮播放栏与倍速弹窗。平板从侧栏底部打开右栏设置，歌曲操作从当前行展开。Android 13 及以上的视频工具抽屉支持实时玻璃，Android 12／12L 使用高斯模糊
+- 使用 Miuix 0.9.5-rc03 的玻璃导航、悬浮播放栏与倍速弹窗。平板从侧栏底部打开右栏设置，歌曲操作从当前行展开。竖屏视频设置弹层和横屏抽屉共享实时视频背景材质，Android 13 及以上带玻璃描边，Android 12／12L 使用高斯模糊
 - 按架构分包，Release 启用代码与资源压缩
 - 支持明暗主题、强调色与减少动态效果；搜索和设置等页面可从播放栏原地展开、收回音乐详情
 
@@ -48,7 +48,7 @@
 ./gradlew.bat assembleRelease
 ```
 
-APK 位于 `app/build/outputs/apk/debug/` 或 `release/`，命名为 `YYPlayer_for_Android_0.1.7_<arch>_<debug/release>.apk`；手机通常选择 `arm64-v8a`，模拟器按实际架构选择。首次启动按向导导入音视频或授权音乐目录。
+APK 位于 `app/build/outputs/apk/debug/` 或 `release/`，命名为 `YYPlayer_for_Android_<version>_<arch>_<debug/release>.apk`。手机通常选择 `arm64-v8a`，模拟器按实际架构选择。首次启动按向导导入音视频或授权音乐目录。
 
 Release 需要使用自己的签名配置；未提供配置时产物未签名。与现有正式包签名不同时，可用 `-PdeviceQa=true` 构建共存的 **YYPlayer QA**，避免覆盖原有数据。详细步骤见[编译与签名](docs/BUILD_AND_SIGNING.md)，在线服务配置见[在线 API](docs/ONLINE_API.md)，验证范围与已知限制见[进度记录](docs/STATUS.md)。
 

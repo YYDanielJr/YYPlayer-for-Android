@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -27,6 +28,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.layout.DialogMotion
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -63,17 +69,40 @@ internal val Muted: Color @Composable get() = MiuixTheme.colorScheme.onSurfaceVa
  *
  * [headerAlpha] is a deferred read: when a pager drives it, only the bar itself re-composes per
  * frame, so the title plus its actions fade with the gesture and the bar never moves sideways.
- * Pass [tabs] to keep a tab row pinned under the collapsing title.
+ * [scrollingLibraryTabs] ties both home tab rows to the title and reveals them on a reverse drag.
  */
 @Composable
 internal fun HyperPage(title: String, onBack: (() -> Unit)? = null, headerAlpha: () -> Float = { 1f },
-    tabs: (@Composable () -> Unit)? = null,
+    tabs: (@Composable () -> Unit)? = null, scrollingLibraryTabs: Boolean = false,
     actions: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
     val backdrop = rememberHyperBackdrop()
     val scroll = MiuixScrollBehavior(rememberTopAppBarState())
+    val tabState = scroll.state.takeIf { scrollingLibraryTabs }
+    val revealOnPull = remember(tabState) {
+        if (tabState == null) Modifier else Modifier.nestedScroll(object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                val previous = tabState.heightOffset
+                tabState.heightOffset += available.y
+                return Offset(0f, tabState.heightOffset - previous)
+            }
+        })
+    }
+    val tabContent: (@Composable () -> Unit)? = tabs?.let { row -> { LibraryTabStrip(tabState) { row() } } }
     Scaffold(containerColor = MiuixTheme.colorScheme.background, topBar = {
         if (glassAvailable) {
-            Api33Glass.Header(title, backdrop, scroll, headerAlpha, onBack, tabs, actions)
+            val titleBackground = if (tabState != null) {
+                // Miuix fades its own blur out as the large title opens. On a reverse drag
+                // mid-list, rows still pass under that title and need a legible background.
+                val surface = MiuixTheme.colorScheme.background
+                val underlay = remember(surface) {
+                    Brush.verticalGradient(0f to surface, .8f to surface, 1f to surface.copy(alpha = 0f))
+                }
+                Modifier.drawBehind {
+                    if (tabState.contentOffset < -1f) drawRect(underlay, alpha = 1f - tabState.collapsedFraction)
+                }
+            } else Modifier
+            Box(titleBackground) { Api33Glass.Header(title, backdrop, scroll, headerAlpha, onBack, tabContent, actions) }
         } else {
             val fade = headerAlpha()
             val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = fade)
@@ -83,11 +112,13 @@ internal fun HyperPage(title: String, onBack: (() -> Unit)? = null, headerAlpha:
                 modifier = Modifier.testTag("hyper-top-bar"),
                 navigationIcon = { if (onBack != null) HyperIconButton(PlayerIcons.Back, "返回", onBack) },
                 actions = { Row(Modifier.graphicsLayer { alpha = fade }, verticalAlignment = Alignment.CenterVertically) { actions() } },
-                bottomContent = { if (tabs != null) tabs() },
+                bottomContent = { tabContent?.invoke() },
                 scrollBehavior = scroll)
         }
     }) { padding ->
-        Box(Modifier.fillMaxSize().hyperCapture(backdrop).nestedScroll(scroll.nestedScrollConnection)) { content(padding) }
+        Box(Modifier.fillMaxSize().hyperCapture(backdrop).nestedScroll(scroll.nestedScrollConnection).then(revealOnPull)) {
+            CompositionLocalProvider(LocalLibraryTabState provides tabState) { content(padding) }
+        }
     }
 }
 
@@ -109,7 +140,7 @@ internal fun HyperListRow(first: Boolean, last: Boolean, modifier: Modifier = Mo
 /** Page actions use a full-width touch target. Neutral actions retain the gray surface. */
 @Composable
 internal fun HyperActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    primary: Boolean = true, enabled: Boolean = true, compact: Boolean = LocalDialogAction.current) {
+    primary: Boolean = true, enabled: Boolean = true, compact: Boolean = LocalDialogAction.current, small: Boolean = false) {
     val colors = MiuixTheme.colorScheme
     if (glassAvailable && compact) {
         Api33Glass.DialogButton(primary, onClick, enabled, modifier) {
@@ -117,12 +148,14 @@ internal fun HyperActionButton(text: String, onClick: () -> Unit, modifier: Modi
         }
         return
     }
-    Surface(onClick = { if (enabled) onClick() }, modifier = modifier.fillMaxWidth().heightIn(min = if (compact) 50.dp else 52.dp)
+    val minHeight = when { small -> 48.dp; compact -> 50.dp; else -> 52.dp }
+    Surface(onClick = { if (enabled) onClick() }, modifier = modifier.fillMaxWidth().heightIn(min = minHeight)
         .semantics { role = Role.Button; if (!enabled) disabled() }
         .graphicsLayer { alpha = if (enabled) 1f else .4f }, shape = RoundedCornerShape(16.dp),
         color = if (primary) colors.primary else colors.surfaceContainerHigh) {
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-            Text(text, fontSize = if (compact) 17.sp else 18.sp, lineHeight = if (compact) 22.sp else 24.sp, fontWeight = FontWeight.Medium,
+        Box(Modifier.padding(horizontal = 20.dp, vertical = if (small) 8.dp else 12.dp), contentAlignment = Alignment.Center) {
+            Text(text, fontSize = when { small -> 16.sp; compact -> 17.sp; else -> 18.sp },
+                lineHeight = if (small || compact) 22.sp else 24.sp, fontWeight = FontWeight.Medium,
                 color = if (primary) colors.onPrimary else colors.onSurface)
         }
     }
@@ -222,7 +255,15 @@ internal fun HyperDialog(title: String, onDismiss: () -> Unit, show: Boolean = t
 
 @Composable
 internal fun HyperDialogSurface(title: String, show: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    if (glassAvailable) Api33Glass.Dialog(title, show, onDismiss, content)
+    val video = LocalVideoDialogBackdrop.current
+    if (video != null) {
+        OverlayDialog(show = show, title = title, onDismissRequest = onDismiss,
+            insideMargin = DpSize(0.dp, 24.dp), dimColor = Color.Black.copy(alpha = .22f), motion = DialogMotion.Glass,
+            surface = {
+                val shape = if (glassAvailable) Api33Glass.dialogShape(cornerRadius) else RoundedCornerShape(cornerRadius)
+                with(video) { Modifier.testTag("video-settings-sheet").videoGlassSurface(shape) }
+            }, content = content)
+    } else if (glassAvailable) Api33Glass.Dialog(title, show, onDismiss, content)
     else WindowDialog(show = show, title = title, onDismissRequest = onDismiss, backgroundColor = MiuixTheme.colorScheme.surface,
         insideMargin = DpSize(0.dp, 24.dp), content = content)
 }

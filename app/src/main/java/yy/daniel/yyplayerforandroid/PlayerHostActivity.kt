@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -174,9 +175,13 @@ class PlayerActivity : PlayerHostActivity() {
             }
             val ratio = if (snapshot.videoHeight > 0) snapshot.videoWidth * snapshot.videoPixelRatio / snapshot.videoHeight else 0f
             val displayRatio = if (snapshot.videoRotationDegrees % 180 != 0 && ratio > 0) 1f / ratio else ratio
-            LaunchedEffect(snapshot.isVideo, displayRatio, preferences.orientation) {
+            var manualOrientation by rememberSaveable(snapshot.current?.uri, snapshot.mediaGeneration, preferences.orientation) {
+                mutableStateOf<OrientationChoice?>(null)
+            }
+            val orientation = manualOrientation ?: preferences.orientation
+            LaunchedEffect(snapshot.isVideo, displayRatio, orientation) {
                 val request = if (snapshot.isVideo) {
-                    if (preferences.orientation != OrientationChoice.AUTO) preferences.orientation.request
+                    if (orientation != OrientationChoice.AUTO) orientation.request
                     else when { displayRatio > 1.12f -> 2; displayRatio in 0.01f..0.88f -> 1; else -> 0 }
                 } else 0
                 requestedOrientation = when (request) {
@@ -200,7 +205,12 @@ class PlayerActivity : PlayerHostActivity() {
                     onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
                 }
                 PlayerScreen(runtime.playback, snapshot, preferences.reduceMotion,
-                    onOpenOrientation = ::openOrientation, favorite = snapshot.current?.uri.toString() in preferences.favorites,
+                    onOpenOrientation = { manualOrientation = null; openOrientation() },
+                    onRotate = {
+                        if (resources.configuration.smallestScreenWidthDp >= 600) openOrientation()
+                        else manualOrientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                            OrientationChoice.PORTRAIT else OrientationChoice.LANDSCAPE
+                    }, favorite = snapshot.current?.uri.toString() in preferences.favorites,
                     onFavorite = { snapshot.current?.let { runtime.toggleFavorite(it.uri.toString()) } },
                     onBack = ::closePage, surfaceActive = lifecycleState.isAtLeast(Lifecycle.State.STARTED),
                     inputActive = windowFocused && lifecycleState.isAtLeast(Lifecycle.State.RESUMED),

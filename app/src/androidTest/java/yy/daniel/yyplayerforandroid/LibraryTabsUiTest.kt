@@ -28,9 +28,11 @@ import kotlin.math.abs
  * the header keeps its exact bounds, so the page never slides sideways as one block.
  */
 class LibraryTabsUiTest {
-    @get:Rule val compose = createComposeRule()
-    private val songs = listOf("分页测试甲").map {
-        LocalMedia(Uri.parse("content://yyplayer-u08-test/$it"), "$it.wav", MediaKind.AUDIO, "audio/wav", songTitle = it, metadataRead = true)
+    val compose = createComposeRule()
+    @get:Rule val rules: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(QaForegroundRule()).around(compose)
+    private val songs = (1..60).map {
+        LocalMedia(Uri.parse("content://yyplayer-u08-test/$it"), "$it.wav", MediaKind.AUDIO, "audio/wav",
+            songTitle = "分页测试 $it", artist = "测试歌手", album = "测试专辑", metadataRead = true)
     }
     private lateinit var pager: PagerState
 
@@ -43,6 +45,7 @@ class LibraryTabsUiTest {
             val video = remember { LibraryPageController() }
             val scope = rememberCoroutineScope()
             HyperPage(title = if (pagerState.currentPage == 0) "音乐" else "视频",
+                scrollingLibraryTabs = true,
                 headerAlpha = { 1f - (abs(pagerState.currentPageOffsetFraction) * 2f).coerceIn(0f, 1f) },
                 tabs = { LibraryTabs(pagerState.currentPage, onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } }) },
                 actions = {
@@ -52,7 +55,7 @@ class LibraryTabsUiTest {
                 HorizontalPager(pagerState, Modifier.fillMaxSize()) { index ->
                     LibraryContent(if (index == 0) MediaKind.AUDIO else MediaKind.VIDEO,
                         if (index == 0) audio else video, rememberLazyListState(), rememberLazyGridState(), padding,
-                        if (index == 0) songs else emptyList(), PlaybackSnapshot(), emptySet(), false, false, "", {}, {}, {},
+                        if (index == 0) songs else emptyList(), PlaybackSnapshot(), setOf(songs.first().identity), false, false, "", {}, {}, {},
                         {}, {}, {}, 24.dp, isActive = index == pagerState.currentPage)
                 }
             }
@@ -64,6 +67,39 @@ class LibraryTabsUiTest {
 
     private fun boundsOf(tag: String): Rect =
         compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    @Test fun bothTabRowsFollowDragDirectionMidList() {
+        show()
+        val list = compose.onNodeWithTag("music-library-list")
+        val sections = compose.onNodeWithTag("library-tabs")
+        val categories = compose.onNodeWithText("歌手")
+        sections.assertIsDisplayed()
+        categories.assertIsDisplayed()
+        repeat(2) { list.performTouchInput { swipeUp(durationMillis = 500) } }
+        sections.assertIsNotDisplayed()
+        categories.assertIsNotDisplayed()
+        capturePhoneUi("tabs-hidden")
+        list.performTouchInput { swipe(center, center.copy(y = center.y + height * .2f), 450) }
+        sections.assertIsDisplayed()
+        categories.assertIsDisplayed()
+        compose.onNodeWithText(songs.first().musicTitle).assertIsNotDisplayed()
+        capturePhoneUi("tabs-revealed")
+        list.performTouchInput { swipeUp(durationMillis = 500) }
+        sections.assertIsNotDisplayed()
+        categories.assertIsNotDisplayed()
+    }
+
+    @Test fun groupActionsShareCompactSizeAcrossAllThreeCategories() {
+        show()
+        for ((category, group) in listOf("歌手" to "测试歌手", "专辑" to "测试专辑", "歌单" to "我的收藏")) {
+            compose.onNodeWithText(category).performClick()
+            compose.onNodeWithText(group).performClick()
+            compose.onNodeWithText("播放全部").assertHeightIsEqualTo(48.dp)
+            compose.onNodeWithText("加入队列").assertHeightIsEqualTo(48.dp)
+            if (category == "歌手") capturePhoneUi("artist-actions")
+            compose.onNodeWithText("返回分类").performClick()
+        }
+    }
 
     @Test fun switchingTabsKeepsHeaderStillAndSlidesOnlyContent() {
         show()

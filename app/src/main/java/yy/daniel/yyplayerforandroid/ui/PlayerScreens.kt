@@ -33,7 +33,7 @@ import yy.daniel.yyplayerforandroid.playback.*
 @Composable
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 internal fun PlayerScreen(backend: AndroidMedia3PlaybackBackend, snapshot: PlaybackSnapshot, reduceMotion: Boolean,
-    onOpenOrientation: () -> Unit, favorite: Boolean,
+    onOpenOrientation: () -> Unit, onRotate: () -> Unit, favorite: Boolean,
     onFavorite: () -> Unit, onBack: () -> Unit, surfaceActive: Boolean = true, inputActive: Boolean = true,
     audioOutput: yy.daniel.yyplayerforandroid.audio.AudioOutputState? = null) {
     if (snapshot.current == null) {
@@ -41,7 +41,7 @@ internal fun PlayerScreen(backend: AndroidMedia3PlaybackBackend, snapshot: Playb
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("选择一个视频开始播放") }
         }
     } else if (snapshot.isVideo) {
-        VideoPlayerPage(backend, snapshot, reduceMotion, onOpenOrientation, onBack, surfaceActive, audioOutput, inputActive)
+        VideoPlayerPage(backend, snapshot, reduceMotion, onOpenOrientation, onBack, surfaceActive, audioOutput, inputActive, onRotate)
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("正在返回音乐详情…", color = Muted) }
     }

@@ -196,7 +196,7 @@ fun YYPlayerApp(activity: MainActivity) {
                                     }
                                 }
                             } else pages.SaveableStateProvider("library") {
-                                HyperPage(title = headerTitle, headerAlpha = titleAlpha,
+                                HyperPage(title = headerTitle, headerAlpha = titleAlpha, scrollingLibraryTabs = true,
                                     tabs = if (wide) null else { { LibraryTabs(pager.currentPage, ::select) } },
                                     actions = {
                                         LibraryHeaderActions(isMusic = pager.currentPage == 0, managing = activePage.managing,

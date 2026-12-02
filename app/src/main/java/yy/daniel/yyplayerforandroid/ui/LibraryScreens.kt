@@ -19,6 +19,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -79,7 +82,18 @@ internal class LibraryPageController {
 internal fun rememberLibraryPageController(): LibraryPageController =
     rememberSaveable(saver = LibraryPageController.Saver) { LibraryPageController() }
 
-/** Pinned tab row: it belongs to the header, so only the content below it ever slides. */
+internal val LocalLibraryTabState = staticCompositionLocalOf<TopAppBarState?> { null }
+
+/** Slide the full-size row behind the title and release its visible height to the list. */
+@Composable
+internal fun LibraryTabStrip(state: TopAppBarState?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.clipToBounds().layout { measurable, constraints ->
+        val row = measurable.measure(constraints)
+        val visible = (row.height * (1f - (state?.collapsedFraction ?: 0f))).roundToInt()
+        layout(row.width, visible) { if (visible > 0) row.placeRelative(0, visible - row.height) }
+    }) { content() }
+}
+
 @Composable
 internal fun LibraryTabs(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     HyperTabs(listOf("音乐", "视频"), selected, onSelect,

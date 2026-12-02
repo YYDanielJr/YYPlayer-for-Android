@@ -64,6 +64,35 @@ class MusicExperienceUiTest {
         val bitmap = (node ?: compose.onRoot(useUnmergedTree = true)).captureToImage().asAndroidBitmap()
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    @Test fun speedPressKeepsCornersClearOnCoverAndLyrics() = fixture(withLyrics = true) {
+        compose.onNodeWithTag("library-mini-player").performClick()
+        for (page in listOf("封面", "歌词")) {
+            compose.onNodeWithText(page, useUnmergedTree = true).performClick()
+            val speed = compose.onNodeWithText("1×")
+            speed.assertIsDisplayed()
+            val bounds = speed.fetchSemanticsNode().boundsInRoot
+            val root = compose.onRoot()
+            val resting = root.captureToImage().asAndroidBitmap()
+            compose.mainClock.autoAdvance = false
+            try {
+                speed.performTouchInput { down(center) }
+                compose.mainClock.advanceTimeBy(220)
+                val held = root.captureToImage().asAndroidBitmap()
+                for (fx in listOf(.12f, .88f)) for (fy in listOf(.12f, .88f)) {
+                    val x = (bounds.left + bounds.width * fx).toInt()
+                    val y = (bounds.top + bounds.height * fy).toInt()
+                    assertEquals("clear corner on $page", resting.getPixel(x, y), held.getPixel(x, y))
+                }
+                if (page == "歌词") capturePhoneUi("lyrics-speed-pressed")
+            } finally {
+                speed.performTouchInput { up() }
+                compose.mainClock.autoAdvance = true
+            }
+            compose.onNodeWithText("播放速度").assertIsDisplayed()
+            compose.onNodeWithText("取消").performClick()
+        }
+    }
+
     @Test fun controlCenterSongOpensCoverAndBackReturnsHome() = fixture { songs ->
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.uiAutomation

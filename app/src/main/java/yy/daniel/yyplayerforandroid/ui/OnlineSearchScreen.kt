@@ -5,7 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -108,64 +109,83 @@ internal fun OnlineSearchScreen(repository: OnlineRepository, lyricMode: Boolean
         }
     }
     HyperPage(if (lyricMode) "联网歌词" else "在线搜索", onBack, actions = {
-        if (!lyricMode) HyperIconButton(PlayerIcons.More, "管理搜索历史", { historyVisible = true })
+        if (!lyricMode && searched && query.isNotBlank()) HyperIconButton(PlayerIcons.More, "管理搜索历史", { historyVisible = true })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-                OnlineSearchInput(query, { query = it.take(200) }, { search() }, busy,
-                    if (lyricMode) "输入歌名，搜索歌词" else "搜索在线歌曲", { menu = true })
-                if (provider != null) Text("${provider.name} · ${provider.sources[actualSource].orEmpty()}", Modifier.padding(start = PageTextInset, bottom = 12.dp), color = Muted, fontSize = 12.sp)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize().testTag("online-search-results"), contentPadding = PaddingValues(bottom = 24.dp + LocalPlaybackBottomSpace.current)) {
-            if (providers.isEmpty()) item { Text("请先在设置中导入支持${if (lyricMode) "歌词" else "音乐"}搜索的 API 配置", Modifier.padding(28.dp), color = Muted) }
-            if (!lyricMode && !busy && (!searched || query.isBlank())) {
-                item {
-                    Row(Modifier.fillMaxWidth().padding(start = PageTextInset, end = PreferenceInset), verticalAlignment = Alignment.CenterVertically) {
-                        Text("搜索历史", Modifier.weight(1f), fontSize = 14.sp, color = Muted)
-                        HyperIconButton(PlayerIcons.Edit, "管理搜索历史", { historyVisible = true })
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                OnlineSearchInput(query, { query = it.take(200) }, { search() }, !busy && allowed && provider != null,
+                    if (lyricMode) "输入歌名，搜索歌词" else "搜索在线歌曲")
+                if (provider != null) {
+                    Surface(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 4.dp),
+                        shape = RoundedCornerShape(18.dp), color = MiuixTheme.colorScheme.surface) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = PreferenceInset, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("搜索来源", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.width(12.dp))
+                            Text(listOfNotNull(provider.name, provider.sources[actualSource]).joinToString(" · "),
+                                Modifier.weight(1f), color = Muted, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Icon(PlayerIcons.Chevron, null, Modifier.padding(start = 6.dp).size(16.dp), tint = Muted)
+                        }
                     }
-                    if (history.queries.isEmpty()) Text(if (history.keep) "搜索过的歌名会显示在这里" else "已关闭搜索历史记录",
-                        Modifier.padding(horizontal = PageTextInset, vertical = 8.dp), fontSize = 14.sp, color = Muted)
-                    FlowRow(Modifier.padding(horizontal = PageTextInset), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        history.queries.forEach { term ->
-                            Surface(onClick = { query = term; search() }, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp),
-                                color = MiuixTheme.colorScheme.surfaceContainerHigh) {
-                                Text(term, Modifier.padding(horizontal = 16.dp, vertical = 14.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(Modifier.fillMaxSize().testTag("online-search-results"), contentPadding = PaddingValues(bottom = 24.dp + LocalPlaybackBottomSpace.current)) {
+                        if (providers.isEmpty()) item { Text("请先在设置中导入支持${if (lyricMode) "歌词" else "音乐"}搜索的 API 配置", Modifier.padding(28.dp), color = Muted) }
+                        if (!lyricMode && !busy && (!searched || query.isBlank())) {
+                            item {
+                                Row(Modifier.fillMaxWidth().padding(start = PageTextInset, end = PreferenceInset, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("搜索历史", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    HyperIconButton(PlayerIcons.Edit, "管理搜索历史", { historyVisible = true })
+                                }
+                                if (history.queries.isEmpty()) Text(if (history.keep) "搜索过的歌名会显示在这里" else "已关闭搜索历史记录",
+                                    Modifier.padding(horizontal = PageTextInset, vertical = 8.dp), fontSize = 14.sp, color = Muted)
+                                FlowRow(Modifier.padding(horizontal = PageTextInset), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    history.queries.forEach { term ->
+                                        Surface(onClick = { query = term; search() }, modifier = Modifier.heightIn(min = 48.dp), shape = CircleShape,
+                                            color = MiuixTheme.colorScheme.surface) {
+                                            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                                Text(term, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
+                        val message = externalMessage ?: searchMessage
+                        if (message != null && !busy) item { Text(message, Modifier.padding(horizontal = PageTextInset, vertical = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp) }
+                        if (searched && songs.isEmpty() && !busy && message == null) item { Text("没有找到${if (lyricMode) "歌词候选" else "相关歌曲"}，试试其他歌名或来源", Modifier.padding(28.dp), color = Muted) }
+                        val results = if (!lyricMode && query.isBlank()) emptyList() else songs
+                        if (results.isNotEmpty()) item { HyperSection(if (lyricMode) "歌词候选" else "歌曲") }
+                        itemsIndexed(results, key = { _, song -> "${song.providerId}:${song.source}:${song.id}" }) { index, song ->
+                            HyperListRow(index == 0, index == results.lastIndex, Modifier.padding(horizontal = PageGutter).fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClickLabel = if (lyricMode) "获取 ${song.title} 歌词" else "播放 ${song.title}") {
+                                    try { if (lyricMode) onLyric(song) else onSong(song, repository.defaultPlaybackQuality(song), false) }
+                                    catch (e: Exception) { searchMessage = e.message ?: "此歌曲暂无可播放音质" }
+                                }.padding(start = PreferenceInset, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (!lyricMode) {
+                                        OnlineSongArtwork(repository, song, allowed, config)
+                                        Spacer(Modifier.width(12.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(song.title, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(listOf(song.artist.ifBlank { "未知歌手" }, song.album.ifBlank { "未知专辑" }).joinToString(" · "), color = Muted, fontSize = 13.sp, maxLines = 2)
+                                        if (lyricMode && song.title.trim().equals(initialQuery.trim(), true)) Text("同名优先", color = MiuixTheme.colorScheme.primary, fontSize = 12.sp)
+                                    }
+                                    if (lyricMode) Icon(PlayerIcons.Chevron, null, Modifier.size(24.dp), tint = Muted)
+                                    else {
+                                        HyperIconButton(PlayerIcons.More, "${song.title} 的选项", { if (!busy) { selected = song; songActions = true } })
+                                    }
+                                }
+                            }
+                        }
+                        if (more && !busy) item { HyperActionButton("加载更多", onClick = { search(true) }, modifier = Modifier.padding(horizontal = PageGutter), primary = false) }
+                    }
+                    if (busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        InfiniteProgressIndicator(Modifier.semantics { contentDescription = if (searching) "正在搜索" else "正在处理" })
                     }
                 }
-            }
-            val message = externalMessage ?: searchMessage
-            if (message != null && !busy) item { Text(message, Modifier.padding(horizontal = PageTextInset, vertical = 12.dp), color = MiuixTheme.colorScheme.primary, fontSize = 14.sp) }
-            if (searched && songs.isEmpty() && !busy && message == null) item { Text("没有找到${if (lyricMode) "歌词候选" else "相关歌曲"}，试试其他歌名或来源", Modifier.padding(28.dp), color = Muted) }
-            items(if (!lyricMode && query.isBlank()) emptyList() else songs, key = { "${it.providerId}:${it.source}:${it.id}" }) { song ->
-                HyperCard(Modifier.padding(horizontal = PageGutter, vertical = 4.dp).fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClickLabel = if (lyricMode) "获取 ${song.title} 歌词" else "播放 ${song.title}") {
-                        try { if (lyricMode) onLyric(song) else onSong(song, repository.defaultPlaybackQuality(song), false) }
-                        catch (e: Exception) { searchMessage = e.message ?: "此歌曲暂无可播放音质" }
-                    }.padding(start = PreferenceInset, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!lyricMode) {
-                            OnlineSongArtwork(repository, song, allowed, config)
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(song.title, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(5.dp))
-                            Text(listOf(song.artist.ifBlank { "未知歌手" }, song.album.ifBlank { "未知专辑" }).joinToString(" · "), color = Muted, fontSize = 13.sp, maxLines = 2)
-                            if (lyricMode && song.title.trim().equals(initialQuery.trim(), true)) Text("同名优先", color = MiuixTheme.colorScheme.primary, fontSize = 12.sp)
-                        }
-                        if (lyricMode) Icon(PlayerIcons.Chevron, null, Modifier.size(24.dp), tint = Muted)
-                        else {
-                            HyperIconButton(PlayerIcons.More, "${song.title} 的选项", { if (!busy) { selected = song; songActions = true } })
-                        }
-                    }
-                }
-            }
-            if (more && !busy) item { HyperActionButton("加载更多", onClick = { search(true) }, modifier = Modifier.padding(horizontal = PageGutter), primary = false) }
-            }
-            if (busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                InfiniteProgressIndicator(Modifier.semantics { contentDescription = if (searching) "正在搜索" else "正在处理" })
-            }
             }
         }
     }
@@ -217,15 +237,21 @@ private fun OnlineSongArtwork(repository: OnlineRepository, song: OnlineSong, al
 
 @Composable
 private fun OnlineSearchInput(query: String, onQuery: (String) -> Unit, onSearch: () -> Unit,
-    busy: Boolean, hint: String, onSources: () -> Unit) {
-    HyperInput(query, onQuery, hint, Modifier.padding(horizontal = PageGutter, vertical = 8.dp).fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        leading = { Icon(PlayerIcons.Search, null, Modifier.size(22.dp), tint = Muted) },
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HyperIconButton(PlayerIcons.Tune, "选择 API 与来源", onSources)
-                HyperIconButton(PlayerIcons.Search, if (busy) "正在搜索" else "搜索", { if (!busy) onSearch() })
+    canSearch: Boolean, hint: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextField(query, onQuery, modifier = Modifier.weight(1f), label = hint, useLabelAsPlaceholder = true,
+            singleLine = true, cornerRadius = 28.dp,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { if (canSearch) onSearch() }),
+            leadingIcon = { Icon(PlayerIcons.Search, null, Modifier.padding(start = 16.dp, end = 8.dp).size(20.dp), tint = Muted) })
+        if (query.isNotBlank()) {
+            val color = MiuixTheme.colorScheme.primary
+            Surface(onClick = onSearch, enabled = canSearch, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp),
+                shape = CircleShape, color = color.copy(alpha = .10f)) {
+                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Text("搜索", fontSize = 15.sp, color = if (canSearch) color else Muted, fontWeight = FontWeight.Medium)
+                }
             }
-        })
+        }
+    }
 }

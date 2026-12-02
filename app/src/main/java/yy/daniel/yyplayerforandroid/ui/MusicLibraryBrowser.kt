@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,9 +70,10 @@ internal fun MusicLibraryBrowser(media: List<LocalMedia>, snapshot: PlaybackSnap
     BackHandler(isActive && !controller.managing && (groupArtist != null || playlistId != null || onlyFavorites)) { back() }
     BackHandler(isActive && controller.managing) { controller.finish() }
     val categoriesBackdrop = rememberHyperBackdrop()
+    val tabState = LocalLibraryTabState.current
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().hyperCapture(categoriesBackdrop),
-            contentPadding = PaddingValues(top = padding.calculateTopPadding() + 56.dp, bottom = bottomSpace)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("music-library-list").hyperCapture(categoriesBackdrop),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding() + 56.dp * (1f - (tabState?.collapsedFraction ?: 0f)), bottom = bottomSpace)) {
             if (searching) item { SearchInput(query, onQuery, onCloseSearch, Modifier.padding(horizontal = PageGutter)) }
             if (grouped) {
                 item { HyperSection(if (category == 3) "我的歌单" else if (category == 2) "按专辑浏览" else "按歌手浏览",
@@ -99,8 +101,8 @@ internal fun MusicLibraryBrowser(media: List<LocalMedia>, snapshot: PlaybackSnap
                 if (category != 0) item {
                     Column(Modifier.padding(horizontal = PageGutter).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            HyperActionButton("播放全部", { onPlay(filtered, 0) }, Modifier.weight(1f), enabled = filtered.isNotEmpty())
-                            HyperActionButton("加入队列", { onEnqueue(filtered, false) }, Modifier.weight(1f), primary = false, enabled = filtered.isNotEmpty())
+                            HyperActionButton("播放全部", { onPlay(filtered, 0) }, Modifier.weight(1f), enabled = filtered.isNotEmpty(), small = true)
+                            HyperActionButton("加入队列", { onEnqueue(filtered, false) }, Modifier.weight(1f), primary = false, enabled = filtered.isNotEmpty(), small = true)
                         }
                         if (playlist != null) {
                             HyperCard {
@@ -152,10 +154,11 @@ internal fun MusicLibraryBrowser(media: List<LocalMedia>, snapshot: PlaybackSnap
             if (media.isEmpty() && !loading && category == 0) item { HyperActionButton("选择文件", onImport, Modifier.padding(horizontal = PageGutter)) }
             if (message != null) item { Text(message!!, Modifier.padding(28.dp), color = Muted) }
         }
-        HyperTabs(listOf("歌曲", "歌手", "专辑", "歌单"), category, {
-            category = it; back(); scope.launch { listState.scrollToItem(0) }
-        }, Modifier.fillMaxWidth().padding(top = padding.calculateTopPadding())
-            .padding(horizontal = PageGutter, vertical = 8.dp), categoriesBackdrop, heavy = true)
+        LibraryTabStrip(tabState, Modifier.padding(top = padding.calculateTopPadding())) {
+            HyperTabs(listOf("歌曲", "歌手", "专辑", "歌单"), category, {
+                category = it; back(); scope.launch { listState.scrollToItem(0) }
+            }, Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp), categoriesBackdrop, heavy = true)
+        }
     }
     HyperDialog("加入歌单", { addMembers = null }, show = addMembers != null && !editName) {
         HyperSettingRow("新建歌单", onClick = { renameId = null; name = ""; editName = true })

@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,20 +21,23 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// Scoped to the video page: music and portrait retain their Miuix windows.
+internal val LocalVideoDialogBackdrop = staticCompositionLocalOf<VideoBlurBackdrop?> { null }
 internal val LocalVideoSettingsInDrawer = staticCompositionLocalOf { false }
 private val LocalVideoSettingsBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
-internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, backdrop: HyperBackdrop, onDrawerMounted: (Boolean) -> Unit, onDismiss: () -> Unit,
+internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, backdrop: VideoBlurBackdrop, onDismiss: () -> Unit,
     onNavigateBack: (() -> Unit)? = null,
     content: @Composable (T?) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth <= maxHeight) {
-            content(panel)
+            CompositionLocalProvider(LocalVideoDialogBackdrop provides backdrop) {
+                if (glassAvailable) content(panel)
+                else Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0)) { content(panel) }
+            }
         } else {
             var retainedPanel by remember { mutableStateOf(panel) }
             if (panel != null) retainedPanel = panel
@@ -52,12 +54,7 @@ internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, backdrop: 
             AnimatedVisibility(opened, modifier = Modifier.align(Alignment.CenterEnd),
                 enter = slideInHorizontally(tween(duration)) { it },
                 exit = slideOutHorizontally(tween(duration)) { it }) {
-                DisposableEffect(Unit) {
-                    onDrawerMounted(true)
-                    onDispose { onDrawerMounted(false) }
-                }
                 val shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
-                val edge = if (glassAvailable) with(Api33Glass) { Modifier.videoDrawerEdge(shape) } else Modifier
                 // Keep the last page for the exit animation, but consume input immediately on close.
                 Box(Modifier.width(width).fillMaxHeight().testTag("video-settings-drawer")
                     .then(if (!opened) Modifier.clearAndSetSemantics { } else Modifier)
@@ -71,11 +68,7 @@ internal fun <T : Any> VideoSettingsHost(panel: T?, reduced: Boolean, backdrop: 
                             }
                         }
                     }
-                    .clip(shape).then(edge)) {
-                    val surface = if (backdrop is VideoBlurBackdrop)
-                        backdrop.panel.background(if (glassAvailable) Color(0xA638353D) else Color.Black.copy(alpha = .52f))
-                    else Modifier.background(MiuixTheme.colorScheme.surface.copy(alpha = .82f))
-                    Spacer(Modifier.matchParentSize().then(surface))
+                    .then(with(backdrop) { Modifier.videoGlassSurface(shape) })) {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) {
                         CompositionLocalProvider(LocalVideoSettingsInDrawer provides true,

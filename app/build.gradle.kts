@@ -34,8 +34,8 @@ android {
         manifestPlaceholders["appLabel"] = if (deviceQa) "YYPlayer QA" else "@string/app_name"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.2.0"
+        versionCode = 9
+        versionName = "0.2.2"
 
         testInstrumentationRunner = if (providers.gradleProperty("releasePackagingQa").orNull == "true") {
             "yy.daniel.yyplayerforandroid.ReleasePackagingInstrumentation"

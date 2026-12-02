@@ -1,5 +1,33 @@
 # 进度与交接记录
 
+## 2026-12-02 · U34 竖屏视频设置玻璃与 0.2.2
+
+竖屏“播放工具”此前使用通用弹窗底色。现在竖屏弹层和横屏抽屉共用 VideoBlurBackdrop，按各自的窗口坐标采样正在播放的视频。标题、列表和“完成”按钮下方连续模糊，文字与控件在玻璃上单独绘制。倍速等竖屏子菜单也使用这一路径。竖屏布局、圆角和开合动画由 Miuix OverlayDialog 提供。修改涉及 VideoPlayerPage、VideoSettingsDrawer、VideoBlurBackdrop、HyperDesign 和 Api33Glass。版本从工作区的 0.2.1／8 更新为 **0.2.2／9**。
+
+在只读 Android 16／API 36 手机 AVD `pi_connect_test`（x86_64，1080 × 2400，420 dpi）上，使用 VideoPlayerUiTest 和 VideoPhoneDeviceTest 验证。两种后端分别播放自制的红蓝细条视频。测试在红色画面暂停时打开菜单，恢复播放直至变蓝，在标题、列表和底部共七个高度对比面板内外的条纹对比度，再检查较矮的倍速子菜单。蓝色帧的 Media3 主菜单外侧红蓝通道差的分位距为 164，面板内七处均为 5。子菜单标题的测量位置避开清晰文字。另覆盖横屏抽屉、真实触摸滚动、返回、倍速调节、大字号布局和播放器内双向旋转。[模拟器竖屏暂停与播放对照](validation/video-u34/portrait-glass.webp)
+
+验证命令与范围
+
+- `gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PdeviceQa=true --offline` 成功（exit 0）。使用 `adb install --no-incremental -r` 安装 QA 应用与测试 APK，直接运行 AndroidJUnitRunner，8 项专项通过。QA 包已用 aapt2 核对包名、版本和 ABI，保存在 `build/video-u34/`。
+- 标准配置 `gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug --offline` 成功（exit 0）。39 项 JVM 测试通过，lint 为 0 错误、5 个既有警告。两个 ABI 的 Debug／Release 分别通过 `scripts/Verify-MpvArtifact.py` 的 16 KB 校验（均为 exit 0）。两个 QA 包的 APK v2 签名验证通过。
+- HyperOS 真机观感以及 API 26–32 的降级材质待对应设备复核。[版本兼容策略](adr/0002-api33-blur-facade.md)
+
+## 2026-12-02 · U33 手机视频旋转、首页选项卡、分类按钮、在线搜索与倍速反馈
+
+沿用用户设置的 0.2.0／versionCode 8，在 `dev-glass` 修改。验证设备为 Android 16／API 36 的只读手机 AVD `pi_connect_test`，x86_64、1080 × 2400、420 dpi。
+
+| 改动 | 模拟器操作与证据 |
+| --- | --- |
+| PlayerHostActivity、PlayerScreens、VideoPlayerPage 在手机播放器中切换横竖屏，当前媒体的手动选择优先于自动方向 | Media3 播放自制 12 秒色条视频，暂停在 2 秒后连续点两次旋转。两次均由同一 PlayerActivity 接收输入，暂停状态、位置、媒体 generation 和已保存的方向偏好检查通过。 |
+| YYPlayerApp、HyperPage 和 MusicLibraryBrowser 让两排选项卡共用标题的折叠进度。下拉时立即展开，并在大标题后补上随进度淡入的衬底 | 对 60 首测试曲目的真实列表执行上划、反向短拖、再次上划，同时断言两排均隐藏、重现、再隐藏。重现时第一首仍在屏外，横向切页时页头位置检查通过。[首页往返滚动](validation/mobile-u33/home-scroll.png) |
+| 歌手、专辑和歌单详情共享 48dp 最小按钮高度和 16sp 字号 | 分别进入三类详情，测得“播放全部”和“加入队列”在默认字号下均为 48dp。[分类详情按钮](validation/mobile-u33/group-actions.png) |
+| OnlineSearchScreen 将胶囊搜索框、来源选择和搜索历史分开排列，歌曲结果按一组圆角列表展示 | 通过本地可信 HTTPS 测试源查询自有曲目，打开下载及播放音质选项并实际播放。另以 32 条结果复测返回位置、页面重建与键盘避让。[搜索历史与结果](validation/mobile-u33/online-search.png) |
+| MusicPlayerScreen 中倍速和另外三个按钮共用圆形裁剪与按压缩放 | 在封面、歌词两页分别按住倍速按钮，检查四个角的像素与按下前一致，松开均能进入速度选择。[歌词页按住倍速](validation/mobile-u33/speed-pressed.png) |
+
+模拟器测试包使用 `gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PdeviceQa=true -PonlineQa=true --offline`（exit 0）。使用 `adb install --no-incremental -r` 安装到虚拟机，然后直接运行 AndroidJUnitRunner。完整专项返回 `OK (6 tests)`，追加搜索返回栈用例返回 `OK (1 test)`。首次运行遇到虚拟机的全屏教学窗口和宿主回环服务不可达，复测已处理教学窗口，并在同一次测试中启动 HTTPS 素材服务。测试结束后移除端口转发并关闭只读虚拟机。HyperOS 真机动画与观感待后续复核。
+
+正式配置 `gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug --offline` exit 0。39 项 JVM 测试通过，lint 为 0 错误、5 个既有警告。`scripts/Verify-MpvArtifact.py` 对两个 ABI 的 Debug／Release 分别检查，四次均通过 16KB 对齐验证。另以 `gradlew :app:assembleDebug -PdeviceQa=true --offline` 生成可共存的日常复核包（exit 0），两个 APK 均已核对包名、版本及测试专用证书资源的排除情况。安装包保存在 `build/phone-u33/`。
+
 ## 2026-12-01 · U32 悬浮播放栏改用桌面 Dock 风格的液态玻璃
 
 按最新桌面 Dock 和文件夹参考，移除 U31 的固定烟灰面层，保留原 50dp 圆角参数。`Api33Glass` 对正在滚动的页面启用折射与光照，`HyperBackdrop`、`HyperDesign` 将随局部亮度切换的文字和播放图标叠在玻璃上。

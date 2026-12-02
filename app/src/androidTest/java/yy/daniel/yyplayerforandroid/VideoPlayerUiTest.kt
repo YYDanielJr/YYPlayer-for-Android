@@ -42,6 +42,7 @@ class VideoPlayerUiTest {
     private lateinit var backend: AndroidMedia3PlaybackBackend
     private var compactLargeText by mutableStateOf(false)
     private var shortLandscape by mutableStateOf(false)
+    private var landscapeVideoBounds by mutableStateOf(false)
     private var animatedSettings by mutableStateOf(false)
     @Before fun setup() {
 
@@ -57,8 +58,9 @@ class VideoPlayerUiTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (compactLargeText || shortLandscape) 2f else density.fontScale)) {
                 Box(if (compactLargeText) Modifier.width(360.dp).fillMaxHeight()
-                    else if (shortLandscape) Modifier.fillMaxWidth().height(360.dp) else Modifier.fillMaxSize()) {
-                    YYPlayerTheme(ColorSchemeMode.Dark) {
+                    else if (shortLandscape) Modifier.fillMaxWidth().height(360.dp)
+                    else if (landscapeVideoBounds) Modifier.fillMaxWidth().aspectRatio(1.5f) else Modifier.fillMaxSize()) {
+                    YYPlayerTheme(ColorSchemeMode.Dark, captureGlassPage = false) {
                         VideoPlayerPage(backend, snapshot, !animatedSettings, {}, {}, true, null)
                     }
                 }
@@ -176,24 +178,35 @@ class VideoPlayerUiTest {
     }
     @Test fun drawerBlursMovingMedia3Video() = checkMovingDrawer(VideoEngine.MEDIA3)
     @Test fun drawerBlursMovingMpvVideo() = checkMovingDrawer(VideoEngine.MPV)
+    @Test fun portraitSheetBlursMovingMedia3Video() = checkMovingDrawer(VideoEngine.MEDIA3, portrait = true)
+    @Test fun portraitSheetBlursMovingMpvVideo() = checkMovingDrawer(VideoEngine.MPV, portrait = true)
 
-    private fun checkMovingDrawer(engine: VideoEngine) {
+    private fun checkMovingDrawer(engine: VideoEngine, portrait: Boolean = false) {
         org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 31)
-        val file = File(context.cacheDir, "glass-video-stripes.mp4")
+        val initial = compose.onNodeWithTag("video-player").fetchSemanticsNode().boundsInWindow
+        if (portrait) org.junit.Assume.assumeTrue(initial.height > initial.width)
+        else if (initial.height > initial.width) compose.runOnIdle { landscapeVideoBounds = true }
+        val file = File(context.cacheDir, if (portrait) "glass-video-stripes-portrait.mp4" else "glass-video-stripes.mp4")
         instrumentation.context.assets.open(file.name).use { input -> file.outputStream().use(input::copyTo) }
         compose.runOnIdle {
             backend.setVideoEngine(engine)
             backend.play(listOf(LocalMedia(Uri.fromFile(file), "动态色条", MediaKind.VIDEO, "video/mp4")))
         }
         compose.waitUntil(15000) {
-            backend.state.value.let { it.videoEngine == engine && it.isPlaying && it.videoWidth == 480 }
+            backend.state.value.let { it.videoEngine == engine && it.isPlaying && it.videoWidth == (if (portrait) 216 else 480) }
         }
         compose.runOnIdle { backend.exoPlayer().pause(); backend.seekTo(500) }
+        val player = compose.onNodeWithTag("video-player").fetchSemanticsNode().boundsInWindow
         compose.onNodeWithContentDescription("播放工具").performClick()
-        val drawer = compose.onNodeWithTag("video-settings-drawer").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        val tag = if (portrait) "video-settings-sheet" else "video-settings-drawer"
+        val mainPanel = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        if (portrait) {
+            assertTrue(mainPanel.top > player.top && mainPanel.center.y > player.center.y)
+            assertEquals(player.center.x, mainPanel.center.x, 2f)
+        }
         // The fixture switches from red to blue during playback. Each frame has fine vertical
         // stripes. The source must retain those stripes while the glass averages adjacent pixels.
-        fun sample(blue: Boolean): Boolean {
+        fun sample(blue: Boolean, drawer: androidx.compose.ui.geometry.Rect = mainPanel): Boolean {
             val image = instrumentation.uiAutomation.takeScreenshot()
             try {
                 fun channels(y: Int, start: Int, end: Int) = (start until end step 2).map { x ->
@@ -206,12 +219,23 @@ class VideoPlayerUiTest {
                 val bands = listOf(.008f, .035f, .075f, .13f, .50f, .85f, .99f)
                 val measurements = bands.map { fraction ->
                     val y = (drawer.top + fraction * drawer.height).toInt()
-                    val outside = channels(y, (drawer.left - drawer.width * .6f).toInt(), (drawer.left - drawer.width * .3f).toInt())
-                    val inside = channels(y, (drawer.left + drawer.width * .4f).toInt(), (drawer.left + drawer.width * .7f).toInt())
+                    // Both original fixtures have the same vertical stripes from top to bottom.
+                    val outside = if (portrait) channels((player.top + (drawer.top - player.top) * .6f).toInt(),
+                        (player.left + player.width * .3f).toInt(), (player.left + player.width * .7f).toInt())
+                    else channels(y, (player.left + (drawer.left - player.left) * .25f).toInt(),
+                        (player.left + (drawer.left - player.left) * .85f).toInt())
+                    // The smaller speed sheet places its sharp title at the centre of the header.
+                    val span = if (drawer != mainPanel && fraction < .15f) .67f.. .85f else .4f.. .7f
+                    val inside = channels(y, (drawer.left + drawer.width * span.start).toInt(),
+                        (drawer.left + drawer.width * span.endInclusive).toInt())
                     Triple(spread(outside), spread(inside), inside[inside.size / 2])
                 }
                 val passed = measurements.all { (outside, inside, hue) -> outside > 80 && inside < outside * .18f && hue > 18 }
-                android.util.Log.d("YYDrawerBlur", "$engine blue=$blue outside/inside/hue $measurements")
+                android.util.Log.d("YYDrawerBlur", "$tag $engine blue=$blue outside/inside/hue $measurements")
+                if (passed && portrait && drawer == mainPanel && InstrumentationRegistry.getArguments().getString("u34Evidence") == "true") {
+                    val name = "u34-$engine-${if (blue) "blue" else "red"}.png"
+                    File(base.getExternalFilesDir(null), name).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
                 return passed
             } finally { image.recycle() }
         }
@@ -219,6 +243,15 @@ class VideoPlayerUiTest {
         compose.runOnIdle { backend.exoPlayer().play() }
         compose.waitUntil(12000) { sample(blue = true) }
         compose.runOnIdle { backend.exoPlayer().pause() }
+        if (portrait) {
+            compose.onNodeWithText("播放倍速").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("自由调节播放倍速").assertIsDisplayed()
+            val speedPanel = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+            compose.waitUntil(8000) { sample(blue = true, drawer = speedPanel) }
+            compose.onNodeWithText("完成").performClick()
+            compose.onNodeWithTag(tag).assertDoesNotExist()
+            compose.onNodeWithContentDescription("播放").assertIsDisplayed()
+        }
     }
     @Test fun fingerSwipeScrollsSettingsAndHeaderReturnsToParent() {
         compose.runOnIdle { shortLandscape = true }

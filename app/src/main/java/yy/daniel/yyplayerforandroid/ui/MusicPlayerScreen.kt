@@ -513,7 +513,9 @@ private fun MusicControls(snapshot: PlaybackSnapshot, backend: PlaybackBackend, 
             MusicAction(PlayerIcons.Next, "下一首", backend::next, foreground, reduced, size = if (compact) 48 else 56)
         }
         Row(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            Text(speedLabel(snapshot.speed), Modifier.clickable(onClick = onSpeed).sizeIn(minWidth = 48.dp, minHeight = 48.dp).wrapContentSize(Alignment.Center), fontSize = 14.sp, color = foreground.copy(alpha = .6f))
+            MusicActionButton(onSpeed, reduced, Modifier, 48, Color.Transparent) {
+                Text(speedLabel(snapshot.speed), fontSize = 14.sp, color = foreground.copy(alpha = .6f))
+            }
             MusicAction(PlayerIcons.Heart, if (favorite) "取消收藏" else "收藏", onFavorite,
                 if (favorite) MiuixTheme.colorScheme.primary else foreground.copy(alpha = .6f), reduced)
             MusicAction(when(snapshot.playOrder) { PlayOrder.SEQUENTIAL -> PlayerIcons.Order; PlayOrder.SINGLE -> PlayerIcons.Repeat; PlayOrder.RANDOM -> PlayerIcons.Shuffle },
@@ -568,14 +570,22 @@ internal fun PlaybackSeekBar(snapshot: PlaybackSnapshot, backend: PlaybackBacken
 @Composable
 private fun MusicAction(icon: ImageVector, description: String, onClick: () -> Unit, foreground: Color, reduced: Boolean,
     modifier: Modifier = Modifier, size: Int = 48, filled: Boolean = false) {
+    MusicActionButton(onClick, reduced, modifier, size, if (filled) foreground else Color.Transparent) {
+        Icon(icon, description, Modifier.size(if (filled) 28.dp else 24.dp), tint = if (filled) {
+            if (foreground.luminance() > .5f) Color(0xFF20252B) else Color(0xFFFAFAF7)
+        } else foreground)
+    }
+}
+
+@Composable
+private fun MusicActionButton(onClick: () -> Unit, reduced: Boolean, modifier: Modifier, size: Int, background: Color,
+    content: @Composable () -> Unit) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .91f else 1f, if (reduced) snap() else spring(dampingRatio = .68f, stiffness = 480f), label = "music press spring")
     Box(modifier.size(size.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
-        .background(if (filled) foreground else Color.Transparent).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick),
+        .background(background).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Icon(icon, description, Modifier.size(if (filled) 28.dp else 24.dp), tint = if (filled) {
-            if (foreground.luminance() > .5f) Color(0xFF20252B) else Color(0xFFFAFAF7)
-        } else foreground)
+        content()
     }
 }

@@ -45,18 +45,26 @@ class VideoPhoneDeviceTest {
         i.uiAutomation.executeShellCommand("am start -W -n ${context.packageName}/yy.daniel.yyplayerforandroid.MainActivity")
             .use { fd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() } }
         Thread.sleep(350)
-        activity = i.startActivitySync(Intent(context, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
         main {
             backend = (context.applicationContext as PlayerApplication).runtime.playback
             backend.setVideoEngine(VideoEngine.MEDIA3)
             backend.play(listOf(LocalMedia(uri, "U21 自制视频", MediaKind.VIDEO, "video/mp4")))
         }
+        activity = i.startActivitySync(Intent(context, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
         await("real activity ready") { backend.state.value.videoEngine == VideoEngine.MEDIA3 &&
-            backend.state.value.phase == PlaybackPhase.READY && backend.state.value.videoWidth > 0 && activity.hasWindowFocus() }
+            backend.state.value.phase == PlaybackPhase.READY && backend.state.value.videoWidth > 0 }
         Thread.sleep(600)
         main { backend.exoPlayer().volume = 0f; backend.exoPlayer().pause(); backend.seekTo(2000) }
         await("test starts paused at 2s") { !backend.state.value.isPlaying && backend.state.value.positionMs in 1900..2100 }
         Thread.sleep(400)
+        // A fresh Android emulator shows SystemUI's one-time fullscreen tutorial over the player.
+        val root = freshRoot()
+        if (root?.packageName in setOf("com.android.systemui", "android")) {
+            nodes(root).firstOrNull { it.viewIdResourceName?.endsWith(":id/ok") == true ||
+                it.text?.toString()?.lowercase(java.util.Locale.ROOT) in setOf("got it", "知道了") }
+                ?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        }
+        await("player receives input") { activity.hasWindowFocus() }
     }
     @After fun stop() {
         if (::activity.isInitialized) main { if (::backend.isInitialized) backend.exoPlayer().pause(); activity.finish() }
@@ -91,6 +99,21 @@ class VideoPhoneDeviceTest {
         }
         event(1, to, down); Thread.sleep(150)
     }
+    @Test fun rotateButtonTurnsPlayerBothWaysWithoutLeavingPlayback() {
+        val original = activity.resources.configuration.orientation
+        val generation = backend.state.value.mediaGeneration
+        val preference = activity.runtime.preferences.value.orientation
+        click("旋转屏幕")
+        await("same player rotates") { activity.hasWindowFocus() && activity.resources.configuration.orientation != original }
+        capturePhoneUi("video-rotated")
+        click("旋转屏幕")
+        await("same player rotates back") { activity.hasWindowFocus() && activity.resources.configuration.orientation == original }
+        assertEquals(preference, activity.runtime.preferences.value.orientation)
+        assertEquals(generation, backend.state.value.mediaGeneration)
+        assertFalse(backend.state.value.isPlaying)
+        assertTrue(backend.state.value.positionMs in 1900..2100)
+    }
+
     @Test fun controlsHideWhilePausedAndGestureTogglesPersist() {
         assertTrue(nodes().any { it.contentDescription == "播放工具" })
         tap(); Thread.sleep(700)

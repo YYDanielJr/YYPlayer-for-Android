@@ -200,9 +200,18 @@ class OnlineUiTest {
             compose.waitUntil(5000) { compose.onAllNodesWithText("搜索在线歌曲").fetchSemanticsNodes().isNotEmpty() }
             var search: android.app.Activity? = null
             compose.runOnIdle { search = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single() }
+            compose.onNodeWithText("搜索来源").performClick()
+            compose.onNodeWithText("取消").performClick()
+            compose.onNodeWithContentDescription("管理搜索历史").assertIsDisplayed()
+            capturePhoneUi("online-search")
             compose.onNode(hasSetTextAction()).performTextInput("原创测试")
-            compose.onNode(hasSetTextAction()).performImeAction()
-            compose.waitUntil(10000) { compose.onAllNodesWithText("原创测试").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("搜索").performClick()
+            try {
+                compose.waitUntil(15000) { compose.onAllNodesWithContentDescription("原创测试 的选项").fetchSemanticsNodes().isNotEmpty() }
+            } catch (e: ComposeTimeoutException) {
+                throw AssertionError(compose.onRoot().printToString(), e)
+            }
+            capturePhoneUi("online-results")
             compose.onNodeWithContentDescription("原创测试 的选项").performClick()
             compose.onNodeWithText("下载歌曲").performClick()
             compose.onNodeWithText("下载音质").assertIsDisplayed()
